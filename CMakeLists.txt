@@ -100,6 +100,8 @@ string(TOLOWER "${L4_PLATFORM_NAME}" L4_PLATFORM_NAME_LOWER)
 
 if(L4_PLATFORM_NAME_LOWER MATCHES "amlogic")
 	set(PLATFORM_PIPELINE_SOURCE src/vts_amlogic_pipeline_management.cpp)
+	set(PLATFORM_VERIFICATION_SOURCE src/vts_amlogic_verification.cpp)
+	set(L4_AMLOGIC_PLATFORM_SELECTED TRUE)
 	set(L4_COMPILED_PLATFORM "amlogic")
 elseif(L4_PLATFORM_NAME_LOWER MATCHES "broadcom|broadcome")
 	set(PLATFORM_PIPELINE_SOURCE src/vts_broadcom_pipeline_management.cpp)
@@ -117,10 +119,12 @@ set(AUDIO_DECODER_SOURCES
 	src/vts_main.cpp
 	src/vts_media_framework.cpp
 	src/vts_configuration.cpp
+	src/vts_test_config.cpp
 	src/vts_audio_video.cpp
 	src/vts_pipeline_management.cpp
 	src/vts_verification.cpp
 	${PLATFORM_PIPELINE_SOURCE}
+	${PLATFORM_VERIFICATION_SOURCE}
 )
 
 add_executable(l4-rdk-audio-video ${AUDIO_DECODER_SOURCES})
@@ -129,6 +133,9 @@ target_compile_features(l4-rdk-audio-video PRIVATE cxx_std_17)
 target_compile_definitions(l4-rdk-audio-video PRIVATE
 	L4_DEFAULT_CONFIG_PATH="${L4_CONFIG_INSTALL_PATH}"
 )
+if(L4_AMLOGIC_PLATFORM_SELECTED)
+	target_compile_definitions(l4-rdk-audio-video PRIVATE L4_AMLOGIC_PLATFORM)
+endif()
 target_include_directories(l4-rdk-audio-video PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/include
 )
@@ -142,9 +149,17 @@ install(TARGETS l4-rdk-audio-video
 )
 
 install(FILES config/platform.yaml
-	DESTINATION ${CMAKE_INSTALL_SYSCONFDIR}/rdk/ut-core
+	DESTINATION ${CMAKE_INSTALL_FULL_SYSCONFDIR}/rdk/ut-core
+)
+
+install(DIRECTORY av_test_configurations/
+	DESTINATION ${CMAKE_INSTALL_PREFIX}/av_test_configurations
+)
+
+install(DIRECTORY scenarios/
+	DESTINATION ${CMAKE_INSTALL_PREFIX}/scenarios
 )
 
 install(DIRECTORY video-inputs/
-	DESTINATION ${CMAKE_INSTALL_DATADIR}/rdk/l4-rdk-audio-video/video-inputs
+	DESTINATION ${CMAKE_INSTALL_PREFIX}/share/video-inputs
 )
