@@ -6,40 +6,39 @@
 | Version | `0.1` |
 | Status | Draft for customer review |
 | Author(s) | ShibuThomas |
-| Reviewers | Sky Team |
 | Date | 19-11-2026 |
-| Audience | LTTS team and Sky team |
+| Audience | LTTS team and customer team |
 
 ---
 
-This document holds section 4 (low-level design) of the design document `L4-AV-DD-001`. Section numbers are kept, so references such as section 4.1.5 point here.
+This document is the low-level design (LLD) of the L4 AV pipeline test framework. Section numbers start at 1; references such as section 1.1.5 point here.
 
 ---
 
-## 4. Low-level design (LLD)
+## 1. Low-level design (LLD)
 
-### 4.1 Component description
+### 1.1 Component description
 
-#### 4.1.1 Entry point and UT Core
+#### 1.1.1 Entry point and UT Core
 - Files: `src/vts_main.cpp`, `src/vts_audio_video.cpp` (suite classes).
 - `main()` calls `UT_init`, runs `UT_run_tests`, and returns the exit status. Suites are registered by `UT_ADD_TEST_TO_GROUP` and `UT_ADD_TEST` at build time.
 - Suites: `NormalPlayback`, `PauseResume`, `TrickModes`, `Seek`, `AdaptiveBitrate`, `MetadataPropagation`. Each has testcase IDs `Test1` to `Test32`. A test calls `runConfiguredTest(suite, name)`.
 - Exit status: `0` all tests passed, `1` at least one failed, `-1` (shown as `255`) UT Core could not start.
 
-#### 4.1.2 Test runner
+#### 1.1.2 Test runner
 - Files: `src/vts_audio_video.cpp`, `include/vts_audio_video.h`.
 - `runConfiguredTest(suite, name)`:
   1. Loads the platform configuration (`L4_CONFIG` or the compiled default).
   2. Loads the AV test configuration (`L4_TEST_CONFIG` or `av_test_configurations/vts_l4_av_test_config.yaml` in the install base).
   3. Finds the entry `<suite>.<name>`. A missing entry is a failure with a log message.
-  4. Checks that the scenario file exists. For each stream of the entry (the host has already downloaded it, section 4.1.7): checks that the stream file exists, runs `runScenarioFile()` with the scenario and a time limit of the stream length plus 120 s, then asks the operator when `userChoice` is true. Waits `delay_between_play` milliseconds.
+  4. Checks that the scenario file exists. For each stream of the entry (the host has already downloaded it, section 1.1.7): checks that the stream file exists, runs `runScenarioFile()` with the scenario and a time limit of the stream length plus 120 s, then asks the operator when `userChoice` is true. Waits `delay_between_play` milliseconds.
 
-#### 4.1.3 Platform configuration parser
+#### 1.1.3 Platform configuration parser
 - Files: `include/vts_configuration.h`, `src/vts_configuration.cpp`, `config/platform.yaml`.
 - `ConfigurationLayer::load(path)` flattens `platform.yaml` (libfyaml) into dotted keys and fills `L4Configuration`.
 - The playback engine uses `elements.audio_sink` and `elements.video_sink` through the platform layer. The other keys are parsed and kept as they were; the current engine does not use them.
 
-#### 4.1.4 AV test configuration and stream configuration parser
+#### 1.1.4 AV test configuration and stream configuration parser
 - Files: `include/vts_test_config.h`, `src/vts_test_config.cpp`.
 - `TestConfigLayer::load(path)`:
   - Resolves relative paths against the install base: the parent of the directory that holds the file.
@@ -52,7 +51,7 @@ This document holds section 4 (low-level design) of the design document `L4-AV-D
 - Checks: a missing key, a malformed value, a test without a scenario, a scenario name that is not a plain file name, an unknown stream id, or an unknown key path raises an error. The runner logs the error and fails the test.
 - `TestConfigLayer::find(config, suite, name)` returns the entry or nothing.
 
-#### 4.1.5 Scenario engine
+#### 1.1.5 Scenario engine
 - Files: `src/vts_media_framework.cpp`.
 - `runScenarioFile(configuration, scenarioPath, mediaPath, timeoutS)`:
   1. Initializes GStreamer and GstValidate once per process.
@@ -64,11 +63,11 @@ This document holds section 4 (low-level design) of the design document `L4-AV-D
   7. Stops the pipeline and asks GstValidate for its issue count. The run passes only if there was no pipeline error, no timeout, and no GstValidate issue.
 - Time limit of a stream: its length in the stream configuration plus 120 s.
 
-#### 4.1.6 Platform pipeline layer
+#### 1.1.6 Platform pipeline layer
 - Files: `src/vts_pipeline_management.cpp`, `include/vts_pipeline_management.h`, `include/vts_pipeline_management_interface.h`, `src/vts_<platform>_pipeline_management.cpp`, `src/vts_verification.cpp`.
 - `PipelineManagementLayer` checks that the configured `platform:` matches the platform compiled in (case-insensitive substring match), then asks the platform implementation for a playbin pipeline. Audio-only files get the audio sink, video-only files get the video sink, and files with both get both sinks. `MediaStreamDetector` (FFmpeg) detects the streams on platforms that need it.
 
-#### 4.1.7 Python RAFT test host
+#### 1.1.7 Python RAFT test host
 - Files: `host/tests/TestCases/vts_l4_test.py`, `host/tests/TestCases/vts_l4_helper.py`, `host/tests/TestCases/vts_l4_test_setup.yaml`, `host/tests/configs/vts_deviceConfig.yml`, `host/tests/configs/vts_rack_config.yml`.
 - Flow (the same shape as the existing VTS suites):
   1. Read the AV test configuration and its stream configuration from the repository (`load_test_config`). Reject unknown suites, testcase IDs outside `Test1` to `Test32`, unknown actions, and unknown stream ids.
@@ -80,23 +79,25 @@ This document holds section 4 (low-level design) of the design document `L4-AV-D
   7. Wait for `Run Summary:` and `Elapsed time =`, then collect the result with the RAFT UT helper (`collect_results`). A missing summary or a segmentation fault marks the test failed, and the menu is restarted.
   8. Record each step in the RAFT step log, stop the menu, and return the overall verdict.
 
-#### 4.1.8 Bundle
-- Files: `arm-deps/make-device-bundle.py`, `config/platform.yaml`, `scenarios/`.
+#### 1.1.8 Bundle
+- Files: `arm-deps/make-device-bundle.py`, `config/platform.yaml`, `av_test_configurations/`, `scenarios/`.
 - Output: `l4-rdk-audio-video.tar.gz`, containing:
 
 ```
 l4-rdk-audio-video/
-├── run.sh                    sets LD_LIBRARY_PATH and L4_CONFIG, then runs the binary
-├── bin/l4-rdk-audio-video    stripped test binary
-├── lib/                      shared libraries not provided by the device base image
-├── etc/platform.yaml         platform configuration, with media paths rewritten to /opt
-└── scenarios/                GstValidate scenario files (section 4.2.4)
+├── run.sh                        sets LD_LIBRARY_PATH, L4_CONFIG and L4_TEST_CONFIG, then runs the binary
+├── bin/l4-rdk-audio-video        stripped test binary
+├── lib/                          shared libraries not provided by the device base image
+├── etc/platform.yaml             platform configuration, copied unchanged from config/platform.yaml
+├── av_test_configurations/       AV test configuration and stream configuration (sections 1.2.1, 1.2.2)
+├── scenarios/                    GstValidate scenario files (section 1.2.4)
+└── share/video-inputs/           stream folder, empty at build time (section 1.1.7)
 ```
 
-- The bundle contains `scenarios/`. It does not contain stream files: the host downloads each test's streams to the device and deletes them after the test (section 4.1.7).
-- The bundle does not contain `av_test_configurations/`. Those files are provisioned on the device, under `/opt/l4-rdk-audio-video/av_test_configurations/`.
+- The bundle contains the test configurations and the scenarios. It does not contain stream files: the host downloads each test's streams to `share/video-inputs` on the device and deletes them after the test (section 1.1.7).
+- `etc/platform.yaml` holds only platform-specific configuration. Stream details and test definitions are in the AV test configuration.
 
-### 4.2 Class and data design
+### 1.2 Class and data design
 
 ```mermaid
 classDiagram
@@ -154,7 +155,7 @@ classDiagram
     VTSL4TestClass --|> VTSL4Helper
 ```
 
-#### 4.2.1 AV test configuration (`av_test_configurations/vts_l4_av_test_config.yaml`)
+#### 1.2.1 AV test configuration (`av_test_configurations/vts_l4_av_test_config.yaml`)
 
 The file is generated from `docs/L4_Test_Cases.md`. Each test case is one `TestN` entry in its suite, in document order. The example is the first NormalPlayback entry.
 
@@ -162,7 +163,7 @@ The file is generated from `docs/L4_Test_Cases.md`. Each test case is one `TestN
 include_0: av_test_configurations/vts_l4_av_stream_config.yaml
 
 AVModule:
-  input_streams_path: "assets/streams/input"               # stream directory on the DUT, relative to the install base
+  input_streams_path: "share/video-inputs"                 # stream directory on the DUT, relative to the install base
   stream_download_path: "http://<stream server>/streams"   # the host downloads from here (not read by the binary)
   scenario_dir: "scenarios"                                # scenario files, relative to the install base
   player: "gstreamer"
@@ -194,9 +195,9 @@ AVModule:
 | `streams` | Yes | Non-empty list of stream ids that exist in `AVStreams` |
 
 
-#### 4.2.2 Stream configuration (`av_test_configurations/vts_l4_av_stream_config.yaml`)
+#### 1.2.2 Stream configuration (`av_test_configurations/vts_l4_av_stream_config.yaml`)
 
-The file has 37 streams. Each stream id is derived from its file name. The names come from the test case document: 16 match the Polaris stream paths exactly. The other 21 use the document name and are marked `TO CONFIRM` until Sky confirms them (see `docs/L4_Stream_Mapping.md`).
+The file has 37 streams. Each stream id is derived from its file name.
 
 ```yaml
 AVStreams:
@@ -209,15 +210,15 @@ AVStreams:
     video_error_frames: 0
 ```
 
-#### 4.2.3 Platform configuration keys used by the test
+#### 1.2.3 Platform configuration keys used by the test
 
 | Key | Used by | Effect |
 |---|---|---|
 | `platform` | `PipelineManagementLayer` | Must match the platform compiled in |
 | `elements.audio_sink`, `elements.video_sink` | Platform pipeline | Sinks of the playbin |
-| Other keys | Parsed only | Kept unchanged (section 4.1.3) |
+| Other keys | Parsed only | Kept unchanged (section 1.1.3) |
 
-#### 4.2.4 Scenario files (`scenarios/*.scenario`)
+#### 1.2.4 Scenario files (`scenarios/*.scenario`)
 
 A scenario is a GstValidate script. The engine reads it from `scenario_dir` on the DUT. Each line is one action with `key=value` parameters:
 
@@ -253,7 +254,7 @@ Status of the scenario files:
 | `MetadataPropagation.scenario` | Placeholder | Plays to the end; metadata checks are not implemented |
 
 
-### 4.3 Sequence of a typical run
+### 1.3 Sequence of a typical run
 
 ```mermaid
 sequenceDiagram
@@ -293,13 +294,13 @@ sequenceDiagram
     end
 ```
 
-### 4.4 Result and validation
+### 1.4 Result and validation
 
-#### 4.4.1 Reporting path
+#### 1.4.1 Reporting path
 - The binary reports each test through UT Core: its log lines, its PASS or FAIL assertion, and the `Run Summary:` at the end.
 - The host reads that console output with the same RAFT UT helper the existing VTS suites use (`collect_results`).
 
-#### 4.4.2 Pass criteria
+#### 1.4.2 Pass criteria
 A test passes when, for every stream:
 - the host downloaded the stream (a failed download fails the test before the device run);
 - the stream file exists;
@@ -307,13 +308,13 @@ A test passes when, for every stream:
 - GstValidate reports no issue; and
 - when `userChoice` is true, the operator answers `Y`.
 
-### 4.5 Configuration design
+### 1.5 Configuration design
 
 | File | Location on the device | Edited by | Keys |
 |---|---|---|---|
-| `platform.yaml` | `etc/platform.yaml` (bundle) | Integrator (platform), unchanged parser | Section 4.1.3 |
-| AV test configuration | `av_test_configurations/vts_l4_av_test_config.yaml` (provisioned) | Test author | Section 4.2.1 |
-| Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (provisioned) | Test author | Section 4.2.2 |
+| `platform.yaml` | `etc/platform.yaml` (bundle) | Integrator (platform), unchanged parser | Section 1.1.3 |
+| AV test configuration | `av_test_configurations/vts_l4_av_test_config.yaml` (bundle) | Test author | Section 1.2.1 |
+| Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (bundle) | Test author | Section 1.2.2 |
 
 Host configuration:
 
@@ -328,11 +329,11 @@ Host configuration:
 
 Environment overrides on the device: `L4_CONFIG` (platform configuration) and `L4_TEST_CONFIG` (AV test configuration).
 
-### 4.6 Error handling
+### 1.6 Error handling
 
 | Condition | Where detected | Behaviour | Reported as |
 |---|---|---|---|
-| AV test configuration invalid (rules in 4.2.1) | Host, before the device run | Run stops | `AV test configuration error: ...` |
+| AV test configuration invalid (rules in 1.2.1) | Host, before the device run | Run stops | `AV test configuration error: ...` |
 | Bundle archive missing | Host | Run stops | `Artifact not found` |
 | Platform configuration missing or invalid | Binary, per test | Test fails | `platform configuration failed: ...` in UT log |
 | AV test configuration missing or invalid on device | Binary, per test | Test fails | `test configuration failed (...)` in UT log |
@@ -352,16 +353,16 @@ Environment overrides on the device: `L4_CONFIG` (platform configuration) and `L
 | Operator answers `N` or gives no answer | Test runner | Test fails | Host log: operator verdict |
 | Binary crashes or hangs | Host | Menu restarted; test fails | `Run Summary not found` |
 
-### 4.7 Logging and diagnostics
+### 1.7 Logging and diagnostics
 - **Binary:** UT Core logs (`UT_LOG`, `UT_LOG_ERROR`) on the console. Each stream logs its file, its expected length and frame counts, and the scenario it runs. Use `run.sh -l <dir>` for a log directory on the device.
 - **GStreamer and GstValidate:** their debug output is controlled by `GST_DEBUG`.
 - **Host:** RAFT step logs, one step per test, with the suite, test, and streams.
 
-### 4.8 Build, packaging and deployment
+### 1.8 Build, packaging and deployment
 
 Build sequence:
 1. CMake lists the sources, selects the platform file from `config/platform.yaml`, and builds `l4-rdk-audio-video`.
-2. Provision `av_test_configurations/` (the AV test configuration and the stream configuration) on the device under the bundle directory.
+2. `arm-deps/make-device-bundle.py` (run by `build-arm.sh`) packages the binary, its libraries, `etc/platform.yaml`, `av_test_configurations/`, and `scenarios/` into `l4-rdk-audio-video.tar.gz` (section 1.1.8).
 3. The host test (`vts_l4_test.py`) deploys the archive and runs the suites.
 
 Manual run (without the host):
