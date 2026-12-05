@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Builds the standalone bundle that runs from /opt/l4-rdk-audio-video on a device that does not carry our
 # dependency libraries: the stripped test binary, the shared libraries it needs from our dependency build,
-# the device config with /opt paths, the test media and a launcher script.
+# the device config with /opt paths, the test configs and scenarios, and a launcher script.
+# Stream files are not bundled: the test host copies the streams each test needs to the device at run time.
 # build-arm.sh runs this after packaging, with the RDK ARM SDK environment sourced: it provides
 # SDKTARGETSYSROOT and the arm-oe-linux-gnueabi readelf and strip tools.
 # Usage: python3 -I make-device-bundle.py <stage-dir> <output-dir>
@@ -14,8 +15,12 @@ import tarfile
 SRC_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BUNDLE = "l4-rdk-audio-video"
 BINARY = "usr/bin/rdkgstreamerplugin/l4test/l4-rdk-audio-video"
-DEVICE_VIDEO_DIR = "/usr/share/rdk/l4-rdk-audio-video/video-inputs"
-BUNDLE_VIDEO_DIR = "/opt/l4-rdk-audio-video/share/video-inputs"
+# Test configs are read relative to the install base; the test config includes the stream config by this path.
+TEST_CONFIG_DIR = "av_test_configurations"
+TEST_CONFIG_FILES = ["vts_l4_av_test_config.yaml", "vts_l4_av_stream_config.yaml"]
+SCENARIO_DIR = "scenarios"
+# The launcher lives at the repo root with the other bundle inputs; copied as-is, with its mode.
+RUN_SCRIPT = "run.sh"
 READELF = "arm-oe-linux-gnueabi-readelf"
 STRIP = "arm-oe-linux-gnueabi-strip"
 # Provided by the device's own C and C++ runtime; the bundle does not carry these.
@@ -23,18 +28,6 @@ DEVICE_BASE = {
     "ld-linux-armhf.so.3", "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0",
     "librt.so.1", "libresolv.so.2", "libutil.so.1", "libgcc_s.so.1", "libstdc++.so.6",
 }
-RUN_SCRIPT = """#!/bin/sh
-# Runs the L4 AV test from /opt/l4-rdk-audio-video with the bundled libraries.
-# The GStreamer plugins are not bundled: GStreamer loads the device's own plugins from its system path.
-# Usage: ./run.sh [UT-Core arguments]
-BASE=/opt/l4-rdk-audio-video
-export LD_LIBRARY_PATH="${BASE}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-export L4_CONFIG="${BASE}/etc/platform.yaml"
-export GST_REGISTRY="${GST_REGISTRY:-/tmp/l4-gst-registry.bin}"
-export TMPDIR="${TMPDIR:-/tmp}"
-cd "${BASE}" || exit 1
-exec "${BASE}/bin/l4-rdk-audio-video" "$@"
-"""
 
 
 def needed(path):
@@ -71,21 +64,6 @@ def copy_stripped(src, dst):
     subprocess.run([STRIP, "--strip-unneeded", dst], check=True)
 
 
-def referenced_media(text):
-    """Returns the video-inputs file names that the config refers to by device path."""
-    names = []
-    for line in text.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#") or ":" not in line:
-            continue
-        value = line.split(":", 1)[1].strip().strip('"')
-        if value.startswith("file://"):
-            value = value[len("file://"):]
-        if value.startswith(DEVICE_VIDEO_DIR + "/"):
-            names.append(os.path.basename(value))
-    return names
-
-
 def main(stage, out_root):
     binary = os.path.join(stage, BINARY)
     sysroot = os.environ.get("SDKTARGETSYSROOT")
@@ -99,19 +77,26 @@ def main(stage, out_root):
     if unresolved:
         sys.exit("ERROR: shared libraries not found in the SDK sysroot: " + ", ".join(unresolved))
 
-    video_dir = os.path.join(SRC_DIR, "video-inputs")
+    test_config_src = os.path.join(SRC_DIR, TEST_CONFIG_DIR)
+    scenario_src = os.path.join(SRC_DIR, SCENARIO_DIR)
+    missing_test_files = [name for name in TEST_CONFIG_FILES
+                          if not os.path.isfile(os.path.join(test_config_src, name))]
+    if missing_test_files:
+        sys.exit("ERROR: missing from %s/: %s" % (TEST_CONFIG_DIR, ", ".join(missing_test_files)))
+    if not os.path.isfile(os.path.join(SRC_DIR, RUN_SCRIPT)):
+        sys.exit("ERROR: missing launcher: " + os.path.join(SRC_DIR, RUN_SCRIPT))
+    scenarios = sorted(name for name in os.listdir(scenario_src) if name.endswith(".scenario"))
+    if not scenarios:
+        sys.exit("ERROR: no .scenario files in " + scenario_src)
+
     with open(os.path.join(SRC_DIR, "config", "platform.yaml")) as f:
         original = f.read()
-    missing_media = [name for name in referenced_media(original)
-                     if not os.path.isfile(os.path.join(video_dir, name))]
-    if missing_media:
-        sys.exit("ERROR: platform.yaml refers to media missing from video-inputs/: " + ", ".join(missing_media))
 
     bundle = os.path.join(out_root, BUNDLE)
     archive = bundle + ".tar.gz"
     if os.path.exists(bundle):
         shutil.rmtree(bundle)
-    for sub in ("bin", "lib", "etc", "share/video-inputs"):
+    for sub in ("bin", "lib", "etc", "share/video-inputs", TEST_CONFIG_DIR, SCENARIO_DIR):
         os.makedirs(os.path.join(bundle, sub))
 
     copy_stripped(binary, os.path.join(bundle, "bin", os.path.basename(binary)))
@@ -120,17 +105,15 @@ def main(stage, out_root):
     for name in bundled:
         copy_stripped(found[name], os.path.join(bundle, "lib", name))
 
-    config = original.replace(DEVICE_VIDEO_DIR, BUNDLE_VIDEO_DIR)
     with open(os.path.join(bundle, "etc", "platform.yaml"), "w") as f:
-        f.write(config)
+        f.write(original)
 
-    for name in sorted(os.listdir(video_dir)):
-        shutil.copy2(os.path.join(video_dir, name), os.path.join(bundle, "share", "video-inputs", name))
+    for name in TEST_CONFIG_FILES:
+        shutil.copy2(os.path.join(test_config_src, name), os.path.join(bundle, TEST_CONFIG_DIR, name))
+    for name in scenarios:
+        shutil.copy2(os.path.join(scenario_src, name), os.path.join(bundle, SCENARIO_DIR, name))
 
-    run_path = os.path.join(bundle, "run.sh")
-    with open(run_path, "w") as f:
-        f.write(RUN_SCRIPT)
-    os.chmod(run_path, 0o755)
+    shutil.copy2(os.path.join(SRC_DIR, RUN_SCRIPT), os.path.join(bundle, RUN_SCRIPT))
 
     lib_bytes = sum(os.path.getsize(os.path.join(bundle, "lib", name)) for name in bundled)
     with tarfile.open(archive, "w:gz") as tar:

@@ -120,6 +120,7 @@ set(AUDIO_DECODER_SOURCES
 	src/vts_audio_video.cpp
 	src/vts_pipeline_management.cpp
 	src/vts_verification.cpp
+	src/vts_test_config.cpp
 	${PLATFORM_PIPELINE_SOURCE}
 )
 
