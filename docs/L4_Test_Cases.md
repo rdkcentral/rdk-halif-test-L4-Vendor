@@ -362,6 +362,7 @@ Validate the decoder lifecycle, frame pacing, scheduling health, buffer stabilit
 Validate that the stream reports the correct DynamicRange and color metadata for each frame across HDR10, HDR10+, HLG, SDR, and Dolby Vision streams, and that the metadata matches the bitstream without fallback to the wrong mode.
 
 **Test case description:** Verify that the stream reports the correct dynamic range and color metadata for every frame across the supported HDR, SDR, and Dolby Vision formats, and that the metadata matches the bitstream without falling back to another mode. Resolution, frame rate, pixel format, and metadata consistency across repeated plays are also checked.
+- `VTS_L4_DVISION_2001`, additionally verify that the dual-layer enhancement is applied and its metadata is propagated correctly.
 
 **Expected behaviour:** Dynamic range and color metadata remain as signalled by the stream for every frame, are identical across the whole playback and across repeated plays, and no frame reports incorrect metadata.
 

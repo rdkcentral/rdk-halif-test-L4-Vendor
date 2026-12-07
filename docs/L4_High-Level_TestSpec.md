@@ -3,11 +3,11 @@
 | Item | Detail |
 |---|---|
 | Component | `rdk-halif-test-L4-Vendor` (binary `l4-rdk-audio-video`) |
-| Version | `0.1` |
+| Version | `0.2` |
 | Status | Draft for customer review |
-| Author(s) | ShibuThomas |
+| Author(s) | Shibu Thomas |
 | Reviewers | Sky Team |
-| Date | 19-11-2026 |
+| Date | 02-12-2026 |
 | Audience | LTTS team and Sky team |
 
 ---
@@ -16,7 +16,8 @@
 
 | Version | Date | Author | Change |
 |---|---|---|---|
-| 0.1 | 19-11-2026 | ShibuThomas | Initial customer draft |
+| 0.1 | 19-11-2026 | Shibu Thomas | Initial customer draft |
+| 0.2 | 02-12-2026 | Shibu Thomas | Applied review comments: Added AV test configuration and scenarios as part of the bundle, playback requirement tables removed and framework requirements renumbered, "Runs on" column added to the layer table |
 
 ---
 
@@ -48,7 +49,7 @@ Please refer to [L4 Test Cases](L4_Test_Cases.md).
 | Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (`AVStreams`). Stream files and their expected lengths and frame counts. Included from the AV test configuration with `include_<n>` |
 | Scenario file | A GstValidate scenario (`.scenario`) that a test runs on the pipeline: play, pause, seek, wait, and stop. Read from `scenario_dir` on the DUT |
 | Suite | A UT Core suite, one per use case, for example `NormalPlayback` |
-| Test | A UT Core test inside a suite, named `Test1` to `Test32`. Its entry is found in the AV test configuration |
+| Test | A UT Core test inside a suite, named `Test1` to `TestN`. Its entry is found in the AV test configuration |
 | GstValidate | GStreamer validation framework. Attaches monitors to the pipeline and reports issues |
 | playbin | GStreamer high-level playback element |
 | UT Core | Unit-test framework that registers suites and tests, runs them, and prints the run summary |
@@ -70,81 +71,16 @@ Please refer to [L4 Test Cases](L4_Test_Cases.md).
 
 ### 2.1 Functional requirements
 
-The functional requirements are derived from the use cases in [L4 Test Cases](L4_Test_Cases.md). Requirements FR-01 to FR-20 are the playback use cases, one requirement per use case group and media type, with the TC IDs they cover. Requirements FR-21 to FR-26 are framework requirements.
-
-The **Coverage** column shows what the code implements today:
-
-- **Configured**: the test case is in the AV test configuration with its stream. The scenario operations are described in LLD section 1.2.4.
-- **Engine supported**: the scenario engine can run this kind of scenario, but no test is configured for it yet.
-- **Not implemented**: the requirement needs a validator or a capability that does not exist yet.
-
-Pass criteria for each use case are the metrics in the "Metrics to be validated" and "Gst-validate-launcher Metrics" sections of [L4 Test Cases](L4_Test_Cases.md). The current pass criteria are described in LLD section 1.4.2.
-
-#### 2.1.1 AV playback (test case section 1.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-01 | `VTS_L4_H264_AC3_1001`, `VTS_L4_H265_EAC3_1001`, `VTS_L4_MPEG2_AAC_1001`, `VTS_L4_VP9_AAC_1001`, `VTS_L4_AV1_AAC_1001`, `VTS_L4_H264_AC3_1001_01`, `VTS_L4_H265_EAC3_1001_01` | Must | Configured |
-| FR-02 | `VTS_L4_AAC_1201`, `VTS_L4_AC3_1201`, `VTS_L4_EAC3_1201`, `VTS_L4_EAC3_ATMOS_1201`, `VTS_L4_PCM_1201`, `VTS_L4_OPUS_1201`, `VTS_L4_VORBIS_1201`, `VTS_L4_FLAC_1201`, `VTS_L4_MP3_1201` | Must | Configured |
-| FR-03 | `VTS_L4_H264_1501`, `VTS_L4_HEVC_1501`, `VTS_L4_HEVC_1502`, `VTS_L4_VP9_1501`, `VTS_L4_AV1_1501` | Must | Configured |
-
-#### 2.1.2 Pause and resume (test case section 2.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-04 | `VTS_L4_H264_AAC_7001`, `VTS_L4_H264_AC3_7001`, `VTS_L4_H265_EAC3_7001`, `VTS_L4_VP9_OPUS_7001`, `VTS_L4_AV1_AC3_7001` | Must | Configured  |
-| FR-05 | `VTS_L4_AAC_1301`, `VTS_L4_AC3_1301`, `VTS_L4_EAC3_1301` | Must | Configured |
-| FR-06 | `VTS_L4_H264_1601`, `VTS_L4_HEVC_1601`, `VTS_L4_HEVC_1602`, `VTS_L4_VP9_1601`, `VTS_L4_AV1_1601` | Must | Configured |
-
-#### 2.1.3 Trick modes: fast-forward and rewind (test case section 3.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-07 | `VTS_L4_H264_AAC_7001_01`, `VTS_L4_H264_AC3_7001_01`, `VTS_L4_H265_EAC3_7001_01`, `VTS_L4_VP9_OPUS_7001_01`, `VTS_L4_AV1_AC3_7001_01` | Must | Configured |
-| FR-08 | `VTS_L4_AAC_1301_01`, `VTS_L4_AC3_1301_01`, `VTS_L4_EAC3_1301_01` | Must | Configured |
-| FR-09 | `VTS_L4_H264_1601_01`, `VTS_L4_HEVC_1601_01`, `VTS_L4_HEVC_1602_01`, `VTS_L4_VP9_1601_01`, `VTS_L4_AV1_1601_01` | Must | Configured |
-
-#### 2.1.4 Forward seek (test case section 4.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-10 | `VTS_L4_H264_AAC_7001_02`, `VTS_L4_H264_AC3_7001_02`, `VTS_L4_H265_EAC3_7001_02`, `VTS_L4_VP9_OPUS_7001_02`, `VTS_L4_AV1_AC3_7001_02` | Must | Configured |
-| FR-11 | `VTS_L4_AAC_1301_02`, `VTS_L4_AC3_1301_02`, `VTS_L4_EAC3_1301_02` | Must | Configured |
-| FR-12 | `VTS_L4_H264_1601_02`, `VTS_L4_HEVC_1601_02`, `VTS_L4_HEVC_1602_02`, `VTS_L4_VP9_1601_02`, `VTS_L4_AV1_1601_02` | Must | Configured |
-
-#### 2.1.5 Backward seek (test case section 5.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-13 | `VTS_L4_H264_AAC_7001_03`, `VTS_L4_H264_AC3_7001_03`, `VTS_L4_H265_EAC3_7001_03`, `VTS_L4_VP9_OPUS_7001_03`, `VTS_L4_AV1_AC3_7001_03` | Must | Configured |
-| FR-14 | `VTS_L4_AAC_1301_03`, `VTS_L4_AC3_1301_03`, `VTS_L4_EAC3_1301_03` | Must | Configured |
-| FR-15 | `VTS_L4_H264_1601_03`, `VTS_L4_HEVC_1601_03`, `VTS_L4_HEVC_1602_03`, `VTS_L4_VP9_1601_03`, `VTS_L4_AV1_1601_03` | Must | Configured |
-
-#### 2.1.6 Adaptive bitrate resolution switching (test case section 6.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-16 | `VTS_L4_H264_AAC_6001_01`, `VTS_L4_H265_EAC3_6001_01`, `VTS_L4_VP9_OPUS_6001_01` | Must | Configured |
-| FR-17 | `VTS_L4_H264_AAC_6002_02`, `VTS_L4_H265_EAC3_6002_02` | Must | Configured |
-
-#### 2.1.7 Metadata propagation (test case section 7.0)
-
-| ID | Test cases | Priority | Coverage |
-|---|---|---|---|
-| FR-18 | `VTS_L4_HDR10_2001`, `VTS_L4_HDR10P_2001`, `VTS_L4_HLG_2001`, `VTS_L4_SDR_2001`, `VTS_L4_DVISION_2001` | Must | Configured ; caps validator not implemented |
-| FR-19 | `VTS_L4_META_FIELDS_2001` | Must | Configured ; caps validator not implemented |
-| FR-20 | `VTS_L4_META_CONSISTENCY_2001` | Must | Configured ; caps validator not implemented |
-
-#### 2.1.8 Framework requirements
+The framework requirements are listed below. Pass criteria are described in LLD section 1.4.2.
 
 | ID | Priority | Requirement | Verified by |
 | --- | --- | --- | --- |
-| FR-21 | Must | Tests are defined in the AV test configuration, not in C++. Adding a test to an existing suite needs only a configuration change. | LLD section 1.2.1 |
-| FR-22 | Must | The RAFT host copies each test's streams to the device before the test and deletes them afterwards. | LLD section 1.1.7 |
-| FR-23 | Must | The platform configuration (`platform.yaml`) and its parser stay unchanged. | LLD sections 1.1.3, 1.1.4 |
-| FR-24 | Must | The configuration says what to play, and C++ says how to play and validate. | Section 3.1 |
-| FR-25 | Should | Stream inputs are relative paths that may include folders. The binary finds each file by its file name under the input streams folder. | LLD section 1.1.4 |
-| FR-26 | Must | Results are reported through the same path as the existing VTS suites, with one test run at a time through the UT Core menu. | LLD section 1.3 |
+| FR-01 | Must | Tests are defined in the AV test configuration, not in C++. Adding a test to an existing suite needs only a configuration change. | LLD section 1.2.1 |
+| FR-02 | Must | The RAFT host copies each test's streams to the device before the test and deletes them afterwards. | LLD section 1.1.7 |
+| FR-03 | Must | The platform configuration (`platform.yaml`) and its parser stay unchanged. | LLD sections 1.1.3, 1.1.4 |
+| FR-04 | Must | The configuration says what to play, and C++ says how to play and validate. | Section 3.1 |
+| FR-05 | Should | Stream inputs are relative paths that may include folders. The binary finds each file by its file name under the input streams folder. | LLD section 1.1.4 |
+| FR-06 | Must | Results are reported through the same path as the existing VTS suites, with one test run at a time through the UT Core menu. | LLD section 1.3 |
 
 ### 2.2 Non-functional requirements
 
@@ -217,17 +153,17 @@ flowchart TB
     run -. "Run Summary (UT Core output)" .-> helper
 ```
 
-| Layer | Responsibility |
-| --- | --- |
-| Test configuration | Defines each test's scenario and streams, and the operator-verdict switch |
-| Stream configuration | Defines stream files, expected length, and frame counts |
-| Platform configuration | Platform identity, sinks, and verification keys |
-| UT Core suites and tests | Registers the use-case suites and `Test1` to `Test32`; reports each result |
-| Test configuration parser | Parses and checks the AV test and stream configuration |
-| Scenario engine | Runs the scenario on the platform pipeline and decides pass or fail |
-| Platform pipeline | Builds the playbin pipeline and sinks for one SoC |
-| Verification | Attaches monitors; its issue count is part of the result |
-| Orchestration | Deploys the bundle, runs each test through the menu, answers the operator prompt, collects results |
+| Layer | Runs on | Responsibility |
+|---|---|---|
+| Test configuration | Host and DUT | Defines each test's scenario and streams, and the operator-verdict switch |
+| Stream configuration | Host and DUT | Defines stream files, expected length, and frame counts |
+| Platform configuration | DUT | Platform identity, sinks, and verification keys |
+| UT Core suites and tests | DUT | Registers the use-case suites and `Test1` to `TestN`; reports each result |
+| Test configuration parser | DUT | Parses and checks the AV test and stream configuration |
+| Scenario engine | DUT | Runs the scenario on the platform pipeline and decides pass or fail |
+| Platform pipeline | DUT | Builds the playbin pipeline and sinks for one SoC |
+| Verification | DUT | Attaches monitors; its issue count is part of the result |
+| Orchestration | Host | Deploys the bundle, runs each test through the menu, answers the operator prompt, collects results |
 
 ## 4. Low-level design (LLD)
 
