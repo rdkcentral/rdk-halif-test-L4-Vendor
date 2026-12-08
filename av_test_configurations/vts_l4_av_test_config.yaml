@@ -24,7 +24,8 @@
 # AV test configuration (global settings). The tests themselves are in av_test_configurations/streams_config/,
 # one YAML file per use case. Stream ids (AVStreams) are in vts_l4_av_stream_config.yaml.
 
-include_0: av_test_configurations/vts_l4_av_stream_config.yaml
+stream_config_files:
+  - path: av_test_configurations/vts_l4_av_stream_config.yaml
 
 AVModule:
   input_streams_path: "share/video-inputs"
@@ -36,4 +37,5 @@ AVModule:
   userChoice: true
   # Action of a test entry -> GstValidate scenario file in scenario_dir. Scenario status: scenarios/README.md.
   actions:
-    normal_play: "NormalPlayback.scenario"
+    - id: normal_play
+      scenario: "NormalPlayback.scenario"

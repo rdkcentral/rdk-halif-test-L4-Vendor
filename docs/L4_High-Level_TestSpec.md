@@ -33,7 +33,7 @@ This document describes the L4 Audio-Video (AV) pipeline test framework: how a t
 | AV | Audio-Video |
 | Platform configuration | `config/platform.yaml` (device: `etc/platform.yaml`). Platform name, elements, sinks, and verification keys. Parsed by `ConfigurationLayer::load` |
 | AV test configuration | `av_test_configurations/vts_l4_av_test_config.yaml`. Suites, tests, scenario names, streams, and the operator-verdict switch. Parsed by `TestConfigLayer::load` |
-| Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (`AVStreams`). Stream files and their expected lengths and frame counts. Included from the AV test configuration with `include_<n>` |
+| Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (`AVStreams`). Stream files and their expected lengths and frame counts. Listed in the AV test configuration's `stream_config_files` sequence |
 | Scenario file | A GstValidate scenario (`.scenario`) that a test runs on the pipeline: play, pause, seek, wait, and stop. Read from `scenario_dir` on the DUT |
 | Suite | A UT Core suite, one per use case, for example `NormalPlayback` |
 | Test | A UT Core test inside a suite, named `Test1` to `Test32`. Its entry is found in the AV test configuration |
@@ -147,7 +147,7 @@ Pass criteria for each use case are the metrics in the "Metrics to be validated"
 
 ### 2.3 Constraints and assumptions
 - Target runtime: RDK device with GStreamer, the GstValidate library, and the platform's playbin sinks installed.
-- Build host: CMake 3.18 or later, GStreamer and GstValidate development packages, FFmpeg, libfyaml, and GoogleTest. CMake still requires libcurl, but the binary does not use it: the host downloads the streams. Python 3 with PyYAML is needed by the host and the bundle script.
+- Build host: CMake 3.18 or later, GStreamer and GstValidate development packages, FFmpeg, GoogleTest, and the dependencies required to build UT Core/UT Control (including libfyaml for UT Control's KVP implementation). The L4 parser uses UT Core's KVP API and has no direct libfyaml dependency. CMake still requires libcurl, but the binary does not use it: the host downloads the streams. Python 3 with PyYAML is needed by the host and the bundle script.
 - Cross-compilation: the ARM SDK environment (`SDKTARGETSYSROOT`) must be sourced before the bundle is built.
 - The Python host uses the RAFT framework (`python_raft`, `ut-raft`, `rdk_raft`), an external dependency pinned in `build_dependencies.sh` of the unified VTS repository.
 - **The AV test configuration and the stream configuration are provisioned on the device** under `<install base>/av_test_configurations/`. The bundle does not carry them, and the host does not copy them. The host reads the same files from the repository only to plan the run.

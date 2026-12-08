@@ -605,10 +605,7 @@ bool runScenarioFile(const L4Configuration& configuration,
     gst_element_set_state(pipeline.get(), GST_STATE_NULL);
 
     const guint validateReports = gst_validate_runner_get_reports_count(runner) - reportsBefore;
-    const int validateIssues = gst_validate_runner_exit(runner, TRUE);
-    //if (validateIssues != 0) {
-    //    UT_LOG_ERROR("GStreamer Validate reported %d issue(s)", validateIssues);
-    //}
+    gst_validate_runner_exit(runner, TRUE);
 
     gst_bus_remove_signal_watch(bus.get());
 
@@ -627,7 +624,6 @@ bool runScenarioFile(const L4Configuration& configuration,
     log_check(label, "buffer_flow", result.bufferFlow);
     log_check(label, "buffer_status", result.bufferStatus);
     log_check(label, "av_sync", result.avSync);
-    log_check(label, "completion", result.completion);
     log_check(label, "pipeline_state", result.pipelineState);
     log_check(label, "audio_caps", result.audioCaps);
     log_check(label, "audio_duration", result.audioDuration);

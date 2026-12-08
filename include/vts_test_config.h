@@ -64,7 +64,7 @@ struct L4TestConfig {
 class TestConfigLayer {
 public:
     /**
-     * Parses the global test configuration, its include_<n> stream configurations, and the use-case file
+    * Parses the global test configuration, its stream_config_files sequence, and the use-case file
      * <streams_config_dir>/<useCase>.yaml.
      *
      * Relative paths are resolved against the install base, which is the parent of the directory that holds

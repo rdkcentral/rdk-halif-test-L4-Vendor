@@ -103,8 +103,7 @@ bool runConfiguredTest(const std::string& useCase)
     try {
         config = TestConfigLayer::load(testConfigPath(), useCase);
     } catch (const std::exception& error) {
-        UT_LOG_ERROR("%s: test configuration failed (%s): %s", useCase.c_str(), testConfigPath().c_str(),
-                     error.what());
+        UT_LOG_ERROR("%s: test configuration failed: %s", useCase.c_str(), error.what());
         return false;
     }
 

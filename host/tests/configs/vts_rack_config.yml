@@ -55,7 +55,7 @@ globalConfig:
 rackConfig:
     rack1:
         name: "rack1"
-        description: "example config at my desk"
+        description: "Amlogic Target Device"
         slot1:
             # [ name: "required", description: "optional"]
             name: "slot1"
@@ -66,52 +66,51 @@ rackConfig:
                 # [ type: "telnet": port: 23 username: "test" password: "test" ]
                 # Ensure all controller ports are unique. If a device service is not listening on the specified port, change it to a free port and update the device service configuration accordingly.
                 - dut:
-                    ip: "xxx.0.0.x" # IP Address of the ADA Hub
-                    description: "PC"
-                    platform: "vDevice"
+                    ip: "192.168.40.78" # IP Address of the ADA Hub
+                    description: "Device Under Test"
+                    platform: "amlogic"
                     consoles:
                         - default:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
                             prompt: "~#"
                         #For multiple instance tests, all SSH configs are used, single test uses 0th instance.
                         - ssh_hal_test_0:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
+                            password: ""
                             prompt: "~#"
                         - ssh_hal_test_1:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
+                            password: ""
                             prompt: "~#"
                         - ssh_hal_test_2:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
+                            password: ""
                             prompt: "~#"
                         - ssh_player:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
+                            password: ""
                             prompt: "~#"
                         - ssh_hal_test:
                             type: "ssh"
-                            port: "xxxx"
-                            username: "xyz"
-                            ip: "xxx.0.0.x" #IP address
-                            password: "xyz"
+                            port: "10022"
+                            username: "root"
+                            ip: "192.168.40.78" #IP address
+                            password: ""
                             prompt: "~#"
                     outbound:
                         download_url: "tftp://tftp-server.com/rack1/slot1/"    # download location for the CPE device
@@ -119,39 +118,39 @@ rackConfig:
                         upload_url_base_dir: "sftp://server-address/home/workspace/tftp/rack1/slot1" # alternative upload location
                         httpProxy:    # Local Proxy if required
                         workspaceDirectory: './logs/workspace'   # Local working directory
-                    hdmiCECController:
-                        type: virtual-cec-client
-                        vendor: "vComponent"
-                        address: "xxx.0.0.x" # Needs to be be filled out with IP address
-                        username: "xyz" # Needs to be filled out with login username
-                        password: 'xyz' # Needs to be filled out with login password
-                        port: xxxx
-                        control_port: yyyy # Controller port must be unique for each <ControllerName>Controller
-                        # Copy the file from the device to the host location 'host/tests/configs/' path and provide the absolute host path.
-                        # For vDevice: copy from /etc/hdmicec/vcomponent_configurations/commands/hdmicec_device_config_add_network.yaml
-                        device_network_configuration: "path to hdmicec_device_config_add_network.yaml"
-                    hdmiController:
-                        type: virtual-hdmi-controller
-                        vendor: "vComponent"
-                        address: "xxx.0.0.x" # Needs to be be filled out with IP address
-                        username: "xyz" # Needs to be filled out with login username
-                        password:  'xyz' # Needs to be filled out with login password
-                        port: xxxx
-                        source_control_port: yyyy  # Controller port for HDMIInput Service
-                        sink_control_port: yyyy    # Controller port must HDMIOutput Service
-                    compositeController:
-                        type: virtual-composite-controller
-                        vendor: "vComponent"
-                        address: "xxx.0.0.x" # Needs to be be filled out with IP address
-                        username: "" # Needs to be filled out with login username
-                        password: '' # Needs to be filled out with login password
-                        port: xxxx
-                        control_port: yyyy # Controller port must be unique for each <ControllerName>Controller
-                    dutRebootController:
-                        type: virtual-dut-reboot-controller
-                        vendor: "vComponent"
-                        address: "xxx.0.0.x" # Needs to be be filled out with IP address
-                        username: "xyz" # Needs to be filled out with login username
-                        password: 'xyz' # Needs to be filled out with login password
-                        port: xxxx
-                        control_port: yyyy # Unique controller port (default vdevice controller port: 9081)
+                    # hdmiCECController:
+                    #     type: virtual-cec-client
+                    #     vendor: "vComponent"
+                    #     address: "xxx.0.0.x" # Needs to be be filled out with IP address
+                    #     username: "xyz" # Needs to be filled out with login username
+                    #     password: 'xyz' # Needs to be filled out with login password
+                    #     port: xxxx
+                    #     control_port: yyyy # Controller port must be unique for each <ControllerName>Controller
+                    #     # Copy the file from the device to the host location 'host/tests/configs/' path and provide the absolute host path.
+                    #     # For vDevice: copy from /etc/hdmicec/vcomponent_configurations/commands/hdmicec_device_config_add_network.yaml
+                    #     device_network_configuration: "path to hdmicec_device_config_add_network.yaml"
+                    # hdmiController:
+                    #     type: virtual-hdmi-controller
+                    #     vendor: "vComponent"
+                    #     address: "xxx.0.0.x" # Needs to be be filled out with IP address
+                    #     username: "xyz" # Needs to be filled out with login username
+                    #     password:  'xyz' # Needs to be filled out with login password
+                    #     port: xxxx
+                    #     source_control_port: yyyy  # Controller port for HDMIInput Service
+                    #     sink_control_port: yyyy    # Controller port must HDMIOutput Service
+                    # compositeController:
+                    #     type: virtual-composite-controller
+                    #     vendor: "vComponent"
+                    #     address: "xxx.0.0.x" # Needs to be be filled out with IP address
+                    #     username: "" # Needs to be filled out with login username
+                    #     password: '' # Needs to be filled out with login password
+                    #     port: xxxx
+                    #     control_port: yyyy # Controller port must be unique for each <ControllerName>Controller
+                    # dutRebootController:
+                    #     type: virtual-dut-reboot-controller
+                    #     vendor: "vComponent"
+                    #     address: "xxx.0.0.x" # Needs to be be filled out with IP address
+                    #     username: "xyz" # Needs to be filled out with login username
+                    #     password: 'xyz' # Needs to be filled out with login password
+                    #     port: xxxx
+                    #     control_port: yyyy # Unique controller port (default vdevice controller port: 9081)

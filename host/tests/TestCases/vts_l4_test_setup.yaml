@@ -19,18 +19,22 @@
 # *
 #** ******************************************************************************
 
-# Setup for the AV L4 pipeline test (vts_l4_test.py).
+# Setup for the AV L4 pipeline test (vts_avmodules_l4_test.py).
 VTS:
   description: "AV L4 pipeline test setup"
   num_of_instances: 1
-  # UT Core suite to run. It is registered in src/vts_audio_video.cpp. Its one test is the use case
-  # NormalPlayback (host/tests/TestCases/streams_config/NormalPlayback.yaml), run by vts_l4_test.py.
-  suites:
-    - L4AudioVideoTestSuite
   test:
-    # Bundle built by build-arm.sh (arm-deps/make-device-bundle.py), relative to this directory.
+    # Bundle built by build-arm.sh (make_device_bundle), relative to this directory.
     artifacts:
       - "../../../build-arm/device/l4-rdk-audio-video.tar.gz"
-    # Runs the device binary from the bundle directory. run.sh sets L4_CONFIG and LD_LIBRARY_PATH.
-    execute: "./run.sh"
+    # Runs the device binary from the bundle directory. run.sh starts westeros and sets LD_LIBRARY_PATH; the binary's default config path points into the bundle.
+    execute: ".././run.sh"
     type: UT-C
+    # UT Core suites to run, in this order. Each name must be a suite registered in src/vts_audio_video.cpp
+    suites:
+      0:
+        name: "L4AudioVideoTestSuite"
+        tests:
+          -"NormalPlayback"
+
+

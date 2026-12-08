@@ -1,85 +1,78 @@
 /** @file vts_test_config.cpp
- * @brief Parses the AV test configuration, the stream configuration, and one use-case file with libfyaml.
+ * @brief Parses the AV test configuration, the stream configuration, and one use-case file with UT KVP.
  */
 #include "vts_test_config.h"
 
-#include <cstring>
+#include <array>
+#include <exception>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
 
-#include <libfyaml.h>
+#include <ut_kvp.h>
 
 namespace {
 
 namespace fs = std::filesystem;
 
-using DocumentPtr = std::unique_ptr<struct fy_document, decltype(&fy_document_destroy)>;
+using KvpPtr = std::unique_ptr<ut_kvp_instance_t, decltype(&ut_kvp_destroyInstance)>;
 
-DocumentPtr openDocument(const std::string& path)
+KvpPtr openYaml(const std::string& path)
 {
-    DocumentPtr document(fy_document_build_from_file(nullptr, path.c_str()), &fy_document_destroy);
+    KvpPtr document(ut_kvp_createInstance(), &ut_kvp_destroyInstance);
     if (!document) {
+        throw std::runtime_error("Cannot create UT KVP instance for: " + path);
+    }
+    if (ut_kvp_open(document.get(), path.c_str()) != UT_KVP_STATUS_SUCCESS) {
         throw std::runtime_error("Cannot parse YAML: " + path);
     }
     return document;
 }
 
-std::string scalarOf(struct fy_node* node, const std::string& where)
+std::string requiredString(ut_kvp_instance_t* document, const std::string& key)
 {
-    if (!node || !fy_node_is_scalar(node)) {
-        throw std::runtime_error(where + " must be a scalar value");
+    std::array<char, UT_KVP_MAX_ELEMENT_SIZE> value{};
+    if (ut_kvp_getStringField(document, key.c_str(), value.data(), static_cast<uint32_t>(value.size())) !=
+        UT_KVP_STATUS_SUCCESS) {
+        throw std::runtime_error("Missing or invalid key " + key);
     }
-    size_t length = 0;
-    const char* text = fy_node_get_scalar(node, &length);
-    if (!text) {
-        throw std::runtime_error("Cannot read value of " + where);
+    if (value.back() != '\0') {
+        throw std::runtime_error("Value exceeds UT KVP limit for " + key);
     }
-    return std::string(text, length);
+    return value.data();
 }
 
-/** Returns the value node stored under key in a mapping, or nullptr when the key is absent. */
-struct fy_node* childOf(struct fy_node* mapping, const std::string& key)
+bool hasField(ut_kvp_instance_t* document, const std::string& key)
 {
-    if (!mapping || !fy_node_is_mapping(mapping)) {
-        return nullptr;
+    return ut_kvp_fieldPresent(document, key.c_str());
+}
+
+struct SequenceResult {
+    std::exception_ptr error;
+};
+
+void iterateSequence(ut_kvp_instance_t* document, const std::string& path,
+                     ut_kvp_iter_callback_t callback, void* context, SequenceResult& sequenceResult)
+{
+    std::unique_ptr<ut_kvp_iterator_t, decltype(&ut_kvp_iterDestroy)> iterator(
+        ut_kvp_iterCreate(document, path.c_str()), &ut_kvp_iterDestroy);
+    if (!iterator) {
+        throw std::runtime_error("Missing or invalid sequence " + path);
     }
-    void* iterator = nullptr;
-    while (struct fy_node_pair* pair = fy_node_mapping_iterate(mapping, &iterator)) {
-        struct fy_node* keyNode = fy_node_pair_key(pair);
-        if (keyNode && fy_node_is_scalar(keyNode)) {
-            size_t length = 0;
-            const char* text = fy_node_get_scalar(keyNode, &length);
-            if (text && std::string(text, length) == key) {
-                return fy_node_pair_value(pair);
-            }
+    const ut_kvp_iter_result_t result = ut_kvp_iterIterate(iterator.get(), callback, context);
+    if (result.status != UT_KVP_ITER_STATUS_FINISHED) {
+        if (sequenceResult.error) {
+            std::rethrow_exception(sequenceResult.error);
         }
+        throw std::runtime_error("Cannot iterate sequence " + path);
     }
-    return nullptr;
 }
 
-/** Returns a required child of a mapping, and throws when it is absent or not a mapping. */
-struct fy_node* requiredMapping(struct fy_node* mapping, const std::string& key, const std::string& where)
+void recordCallbackError(SequenceResult& result)
 {
-    struct fy_node* value = childOf(mapping, key);
-    if (!value) {
-        throw std::runtime_error("Missing key " + where + key);
-    }
-    if (!fy_node_is_mapping(value)) {
-        throw std::runtime_error(where + key + " must be a mapping");
-    }
-    return value;
-}
-
-/** Returns a required scalar child of a mapping, and throws when it is absent. */
-std::string requiredScalar(struct fy_node* mapping, const std::string& key, const std::string& where)
-{
-    struct fy_node* value = childOf(mapping, key);
-    if (!value) {
-        throw std::runtime_error("Missing key " + where + key);
-    }
-    return scalarOf(value, where + key);
+    result.error = std::current_exception();
 }
 
 int64_t parseInteger(const std::string& text, const std::string& where)
@@ -126,41 +119,101 @@ std::string scenarioPathOf(const fs::path& scenarioDir, const std::string& name,
     return (scenarioDir / name).lexically_normal().string();
 }
 
-/** Reads AVStreams entries. Stream paths are resolved against the stream input directory. */
-void parseStreams(struct fy_node* streams, const fs::path& inputDir, std::map<std::string, L4StreamInfo>& out)
-{
-    if (!fy_node_is_mapping(streams)) {
-        throw std::runtime_error("AVStreams must be a mapping");
-    }
-    void* iterator = nullptr;
-    while (struct fy_node_pair* pair = fy_node_mapping_iterate(streams, &iterator)) {
-        const std::string id = scalarOf(fy_node_pair_key(pair), "AVStreams key");
-        struct fy_node* entry = fy_node_pair_value(pair);
-        if (!entry || !fy_node_is_mapping(entry)) {
-            throw std::runtime_error("AVStreams." + id + " must be a mapping");
-        }
-        const std::string where = "AVStreams." + id + ".";
+std::string streamIdForInput(const std::map<std::string, L4StreamInfo>& streams, const std::string& streamName);
 
+struct StreamsContext : SequenceResult {
+    const fs::path* inputDir;
+    std::map<std::string, L4StreamInfo>* streams;
+};
+
+bool parseStream(ut_kvp_instance_t* entry, void* userData)
+{
+    auto& context = *static_cast<StreamsContext*>(userData);
+    try {
+        const std::string id = requiredString(entry, "id");
+        const std::string where = "AVStreams." + id + ".";
         L4StreamInfo stream;
         stream.id = id;
-        const std::string input = scalarOf(childOf(entry, "input"), where + "input");
+        const std::string input = requiredString(entry, "input");
         if (input.empty() || input[0] == '/' || input.find("..") != std::string::npos) {
             throw std::runtime_error(where + "input must be a relative path without '..', got '" + input + "'");
         }
         stream.input = input;
-        stream.path = (inputDir / fs::path(input).filename()).lexically_normal().string();
-        stream.durationS = parseUnsigned(scalarOf(childOf(entry, "duration"), where + "duration"), where + "duration");
+        stream.path = (*context.inputDir / fs::path(input).filename()).lexically_normal().string();
+        stream.durationS = parseUnsigned(requiredString(entry, "duration"), where + "duration");
 
         auto optionalCount = [&](const char* key) -> uint32_t {
-            struct fy_node* value = childOf(entry, key);
-            return value ? parseUnsigned(scalarOf(value, where + key), where + key) : 0;
+            return hasField(entry, key) ? parseUnsigned(requiredString(entry, key), where + key) : 0;
         };
         stream.audioFrames = optionalCount("audio_frames");
         stream.videoFrames = optionalCount("video_frames");
         stream.audioErrorFrames = optionalCount("audio_error_frames");
         stream.videoErrorFrames = optionalCount("video_error_frames");
 
-        out[id] = stream;
+        (*context.streams)[id] = stream;
+        return true;
+    } catch (...) {
+        recordCallbackError(context);
+        return false;
+    }
+}
+
+void parseStreams(ut_kvp_instance_t* document, const fs::path& inputDir,
+                  std::map<std::string, L4StreamInfo>& streams)
+{
+    StreamsContext context;
+    context.inputDir = &inputDir;
+    context.streams = &streams;
+    iterateSequence(document, "AVStreams", parseStream, &context, context);
+}
+
+struct ActionsContext : SequenceResult {
+    const fs::path* scenarioDir;
+    std::map<std::string, std::string>* actions;
+};
+
+bool parseAction(ut_kvp_instance_t* entry, void* userData)
+{
+    auto& context = *static_cast<ActionsContext*>(userData);
+    try {
+        const std::string action = requiredString(entry, "id");
+        const std::string where = "AVModule.actions." + action;
+        (*context.actions)[action] = scenarioPathOf(
+            *context.scenarioDir, requiredString(entry, "scenario"), where);
+        return true;
+    } catch (...) {
+        recordCallbackError(context);
+        return false;
+    }
+}
+
+struct EntriesContext : SequenceResult {
+    const std::map<std::string, std::string>* actions;
+    const std::map<std::string, L4StreamInfo>* streams;
+    std::vector<L4Entry>* entries;
+};
+
+bool parseEntry(ut_kvp_instance_t* item, void* userData)
+{
+    auto& context = *static_cast<EntriesContext*>(userData);
+    try {
+        const std::string tcid = requiredString(item, "tcid");
+        const std::string where = "L4Test " + tcid + ".";
+        const std::string action = requiredString(item, "action");
+        const std::string streamName = requiredString(item, "stream_name");
+        const auto scenario = context.actions->find(action);
+        if (scenario == context.actions->end()) {
+            throw std::runtime_error(where + "action '" + action + "' is not in AVModule.actions");
+        }
+        const std::string streamId = streamIdForInput(*context.streams, streamName);
+        if (streamId.empty()) {
+            throw std::runtime_error(where + "stream_name '" + streamName + "' is not an AVStreams input");
+        }
+        context.entries->push_back({tcid, action, scenario->second, streamId});
+        return true;
+    } catch (...) {
+        recordCallbackError(context);
+        return false;
     }
 }
 
@@ -175,6 +228,28 @@ std::string streamIdForInput(const std::map<std::string, L4StreamInfo>& streams,
     return std::string();
 }
 
+struct StreamFilesContext : SequenceResult {
+    const fs::path* base;
+    const fs::path* inputDir;
+    std::map<std::string, L4StreamInfo>* streams;
+};
+
+bool parseStreamFile(ut_kvp_instance_t* entry, void* userData)
+{
+    auto& context = *static_cast<StreamFilesContext*>(userData);
+    try {
+        const fs::path path = (*context.base / requiredString(entry, "path")).lexically_normal();
+        KvpPtr document = openYaml(path.string());
+        if (hasField(document.get(), "AVStreams")) {
+            parseStreams(document.get(), *context.inputDir, *context.streams);
+        }
+        return true;
+    } catch (...) {
+        recordCallbackError(context);
+        return false;
+    }
+}
+
 } // namespace
 
 L4TestConfig TestConfigLayer::load(const std::string& globalPath, const std::string& useCase)
@@ -185,106 +260,60 @@ L4TestConfig TestConfigLayer::load(const std::string& globalPath, const std::str
     }
 
     const fs::path base = fs::absolute(globalPath).lexically_normal().parent_path().parent_path();
-    DocumentPtr document = openDocument(globalPath);
-    struct fy_node* root = fy_document_root(document.get());
-    if (!root || !fy_node_is_mapping(root)) {
-        throw std::runtime_error("Test configuration root must be a mapping: " + globalPath);
-    }
+    KvpPtr document = openYaml(globalPath);
 
     L4TestConfig config;
     config.useCase.name = useCase;
 
-    struct fy_node* module = requiredMapping(root, "AVModule", "");
-    const fs::path inputDir =
-        (base / requiredScalar(module, "input_streams_path", "AVModule.")).lexically_normal();
+    const fs::path inputDir = (base / requiredString(document.get(), "AVModule.input_streams_path")).lexically_normal();
     config.inputStreamsPath = inputDir.string();
 
     std::string scenarioDirName = "scenarios";
-    if (struct fy_node* dirNode = childOf(module, "scenario_dir")) {
-        scenarioDirName = scalarOf(dirNode, "AVModule.scenario_dir");
+    if (hasField(document.get(), "AVModule.scenario_dir")) {
+        scenarioDirName = requiredString(document.get(), "AVModule.scenario_dir");
     }
     const fs::path scenarioDir = (base / scenarioDirName).lexically_normal();
 
-    const fs::path streamsConfigDir =
-        (base / requiredScalar(module, "streams_config_dir", "AVModule.")).lexically_normal();
+    const fs::path streamsConfigDir = (base / requiredString(document.get(), "AVModule.streams_config_dir")).lexically_normal();
 
     config.userChoice = true;
-    if (struct fy_node* userChoice = childOf(module, "userChoice")) {
-        config.userChoice = parseBool(scalarOf(userChoice, "AVModule.userChoice"), "AVModule.userChoice");
+    if (hasField(document.get(), "AVModule.userChoice")) {
+        config.userChoice = parseBool(requiredString(document.get(), "AVModule.userChoice"), "AVModule.userChoice");
     }
 
-    // Stream configurations named by include_<n> keys, then the AVStreams of the global file.
-    void* iterator = nullptr;
-    while (struct fy_node_pair* pair = fy_node_mapping_iterate(root, &iterator)) {
-        const std::string key = scalarOf(fy_node_pair_key(pair), "top-level key");
-        if (key.rfind("include_", 0) != 0) {
-            continue;
-        }
-        const std::string includePath = scalarOf(fy_node_pair_value(pair), key);
-        DocumentPtr include = openDocument((base / includePath).lexically_normal().string());
-        struct fy_node* includeRoot = fy_document_root(include.get());
-        if (struct fy_node* streams = childOf(includeRoot, "AVStreams")) {
-            parseStreams(streams, inputDir, config.streams);
-        }
+    if (hasField(document.get(), "stream_config_files")) {
+        StreamFilesContext streamFiles;
+        streamFiles.base = &base;
+        streamFiles.inputDir = &inputDir;
+        streamFiles.streams = &config.streams;
+        iterateSequence(document.get(), "stream_config_files", parseStreamFile, &streamFiles, streamFiles);
     }
-    if (struct fy_node* streams = childOf(root, "AVStreams")) {
-        parseStreams(streams, inputDir, config.streams);
+    if (hasField(document.get(), "AVStreams")) {
+        parseStreams(document.get(), inputDir, config.streams);
     }
 
-    // AVModule.actions: action name -> scenario file in scenario_dir.
     std::map<std::string, std::string> actionScenarios;
-    struct fy_node* actions = requiredMapping(module, "actions", "AVModule.");
-    void* actionIt = nullptr;
-    while (struct fy_node_pair* actionPair = fy_node_mapping_iterate(actions, &actionIt)) {
-        const std::string action = scalarOf(fy_node_pair_key(actionPair), "AVModule.actions key");
-        const std::string where = "AVModule.actions." + action;
-        actionScenarios[action] = scenarioPathOf(scenarioDir, scalarOf(fy_node_pair_value(actionPair), where), where);
-    }
+    ActionsContext actions;
+    actions.scenarioDir = &scenarioDir;
+    actions.actions = &actionScenarios;
+    iterateSequence(document.get(), "AVModule.actions", parseAction, &actions, actions);
 
-    // The use-case file: AVModule (name, delay_between_play) and L4Test (one entry per stream).
-    DocumentPtr useDocument = openDocument((streamsConfigDir / (useCase + ".yaml")).string());
-    struct fy_node* useRoot = fy_document_root(useDocument.get());
-    struct fy_node* useModule = requiredMapping(useRoot, "AVModule", "");
-    const std::string name = requiredScalar(useModule, "name", "AVModule.");
+    KvpPtr useDocument = openYaml((streamsConfigDir / (useCase + ".yaml")).string());
+    const std::string name = requiredString(useDocument.get(), "AVModule.name");
     if (name != useCase) {
         throw std::runtime_error("Use-case file " + useCase + ".yaml declares AVModule.name '" + name + "'");
     }
     config.useCase.delayBetweenPlayMs = 0;
-    if (struct fy_node* delay = childOf(useModule, "delay_between_play")) {
-        config.useCase.delayBetweenPlayMs = parseUnsigned(scalarOf(delay, "AVModule.delay_between_play"),
-                                                          "AVModule.delay_between_play");
+    if (hasField(useDocument.get(), "AVModule.delay_between_play")) {
+        config.useCase.delayBetweenPlayMs = parseUnsigned(
+            requiredString(useDocument.get(), "AVModule.delay_between_play"), "AVModule.delay_between_play");
     }
 
-    struct fy_node* entries = childOf(useModule, "L4Test");
-    if (!entries || !fy_node_is_sequence(entries)) {
-        throw std::runtime_error("AVModule.L4Test must be a sequence in " + useCase + ".yaml");
-    }
-    void* entryIt = nullptr;
-    while (struct fy_node* item = fy_node_sequence_iterate(entries, &entryIt)) {
-        if (!fy_node_is_mapping(item)) {
-            throw std::runtime_error("Each L4Test entry must be a mapping in " + useCase + ".yaml");
-        }
-        const std::string tcid = requiredScalar(item, "tcid", "L4Test entry ");
-        const std::string where = "L4Test " + tcid + ".";
-        const std::string action = requiredScalar(item, "action", where);
-        const std::string streamName = requiredScalar(item, "stream_name", where);
-
-        const auto scenario = actionScenarios.find(action);
-        if (scenario == actionScenarios.end()) {
-            throw std::runtime_error(where + "action '" + action + "' is not in AVModule.actions");
-        }
-        const std::string streamId = streamIdForInput(config.streams, streamName);
-        if (streamId.empty()) {
-            throw std::runtime_error(where + "stream_name '" + streamName + "' is not an AVStreams input");
-        }
-
-        L4Entry entry;
-        entry.tcid = tcid;
-        entry.action = action;
-        entry.scenario = scenario->second;
-        entry.streamId = streamId;
-        config.useCase.entries.push_back(entry);
-    }
+    EntriesContext entries;
+    entries.actions = &actionScenarios;
+    entries.streams = &config.streams;
+    entries.entries = &config.useCase.entries;
+    iterateSequence(useDocument.get(), "AVModule.L4Test", parseEntry, &entries, entries);
 
     return config;
 }

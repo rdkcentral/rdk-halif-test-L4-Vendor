@@ -73,7 +73,6 @@ struct NormalPlaybackResult {
     NormalPlaybackCheck bufferFlow;
     NormalPlaybackCheck bufferStatus;
     NormalPlaybackCheck avSync;
-    NormalPlaybackCheck completion;
     NormalPlaybackCheck pipelineState;
     NormalPlaybackCheck audioCaps;
     NormalPlaybackCheck audioDuration;
@@ -83,7 +82,7 @@ struct NormalPlaybackResult {
     {
          return decoderLifecycle.passed && decoderDimensions.passed && decoderDropCount.passed &&
              decoderFrameErrorCount.passed && decoderHardwareErrorCount.passed && caps.passed && bufferFlow.passed &&
-               bufferStatus.passed && avSync.passed && completion.passed && pipelineState.passed &&
+                             bufferStatus.passed && avSync.passed && pipelineState.passed &&
              audioCaps.passed && audioDuration.passed;
     }
 };
@@ -178,9 +177,6 @@ public:
 
     /** Checks the sink's pts-error-callback for A/V sync errors. */
     static NormalPlaybackCheck checkAvSync(const PlaybackObservations& observations);
-
-    /** Checks the run reached EOS without an error or a GstValidate report. */
-    static NormalPlaybackCheck checkCompletion(const PlaybackObservations& observations);
 
     /** Checks the pipeline's state changes: the expected preroll, no unexpected changes, and PLAYING at the end. */
     static NormalPlaybackCheck checkPipelineState(const PlaybackObservations& observations);

@@ -36,19 +36,19 @@ This document holds section 4 (low-level design) of the design document `L4-AV-D
 
 #### 4.1.3 Platform configuration parser
 - Files: `include/vts_configuration.h`, `src/vts_configuration.cpp`, `config/platform.yaml`.
-- `ConfigurationLayer::load(path)` flattens `platform.yaml` (libfyaml) into dotted keys and fills `L4Configuration`.
+- `ConfigurationLayer::load(path)` reads `platform.yaml` through the UT Core KVP API and fills `L4Configuration`.
 - The playback engine uses `elements.audio_sink` and `elements.video_sink` through the platform layer. The other keys are parsed and kept as they were; the current engine does not use them.
 
 #### 4.1.4 AV test configuration and stream configuration parser
 - Files: `include/vts_test_config.h`, `src/vts_test_config.cpp`.
 - `TestConfigLayer::load(path)`:
   - Resolves relative paths against the install base: the parent of the directory that holds the file.
-  - Reads every `include_<n>` file and merges its `AVStreams`. Reads the file's own `AVStreams` next.
+  - Reads every file listed in `stream_config_files` and its `AVStreams` sequence. Each stream has an `id` field; the file's own optional `AVStreams` sequence is read next.
   - Reads `AVModule.input_streams_path` and `AVModule.userChoice`.
   - A stream's `input` is a relative path on the stream server and may contain folders (for example `Audio/vts_aac_....mp4`). It is rejected if it starts with `/` or contains `..`. The binary keeps only the file name, so the file is found at `input_streams_path/<file name>`.
   - `AVModule.stream_download_path` is read by the host, not by the binary.
   - `AVModule.scenario_dir` (default `scenarios`) is the folder of the scenario files, relative to the install base.
-  - Reads `AVModule.L4.<Suite>.<Test>`: `controls.delay_between_play`, `streams` (stream ids, each of which must exist), and `scenario`. The scenario is taken from the test, or from the suite (`AVModule.L4.<Suite>.scenario`) when the test has none. A scenario name must be a plain file name.
+  - Reads `AVModule.actions` as a sequence of `{id, scenario}` mappings, then parses `AVModule.L4Test` entries with the UT Core KVP sequence iterator.
 - Checks: a missing key, a malformed value, a test without a scenario, a scenario name that is not a plain file name, an unknown stream id, or an unknown key path raises an error. The runner logs the error and fails the test.
 - `TestConfigLayer::find(config, suite, name)` returns the entry or nothing.
 
@@ -156,10 +156,11 @@ classDiagram
 
 #### 4.2.1 AV test configuration (`av_test_configurations/vts_l4_av_test_config.yaml`)
 
-The file is generated from `docs/L4_Test_Cases.md`. Each test case is one `TestN` entry in its suite, in document order. The example is the first NormalPlayback entry.
+The file defines runtime paths and actions. Stream data is loaded from the files listed in `stream_config_files`.
 
 ```yaml
-include_0: av_test_configurations/vts_l4_av_stream_config.yaml
+stream_config_files:
+  - path: av_test_configurations/vts_l4_av_stream_config.yaml
 
 AVModule:
   input_streams_path: "assets/streams/input"               # stream directory on the DUT, relative to the install base
@@ -168,15 +169,14 @@ AVModule:
   player: "gstreamer"
   userChoice: true                                         # ask the operator after each stream
 
-  L4:
-    NormalPlayback:                                        # suite (use case section 1.0)
-      Test1:                                               # testcase ID, Test1 to Test32
-        tc_ref: "VTS_L4_H264_AC3_1001"                             # documentation only
-        scenario: "NormalPlayback.scenario"                         # GstValidate scenario for this test
-        controls:
-          delay_between_play: 100                          # ms between streams of this test
-        streams:
-          - vts_h264_1080p_sdr_60_0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec                                   # stream id from AVStreams
+  actions:
+    - id: normal_play
+      scenario: "NormalPlayback.scenario"
+
+AVStreams:
+  - id: test_001_mp4
+    input: test_001.mp4
+    duration: 1
 ```
 
 | Key | Required | Rule |
@@ -185,23 +185,21 @@ AVModule:
 | `AVModule.stream_download_path` | Yes | Stream server URL. The host downloads each stream from `<URL>/<input>` |
 | `AVModule.scenario_dir` | No | Folder of the scenario files, relative to the install base; default `scenarios` |
 | `AVModule.userChoice` | No | `true` or `false`; default `true` |
-| `AVModule.L4.<Suite>` | Yes | `<Suite>` is one of the six suite names |
-| `AVModule.L4.<Suite>.scenario` | No | Scenario of every test in the suite |
-| `<Test>` (testcase ID) | Yes | `Test1` to `Test32` |
-| `<Test>.scenario` | Yes, unless the suite has one | Scenario of this test; overrides the suite |
-| `tc_ref` | No | Test case ID from `docs/L4_Test_Cases.md`. Documentation only |
-| `controls.delay_between_play` | No | Non-negative integer (ms); default 0 |
-| `streams` | Yes | Non-empty list of stream ids that exist in `AVStreams` |
+| `stream_config_files` | Yes | Sequence of `{path}` mappings for stream configuration YAML files |
+| `AVModule.actions` | Yes | Sequence of `{id, scenario}` mappings; scenario names must be plain file names |
+| `AVModule.streams_config_dir` | Yes | Directory of per-use-case YAML files, relative to the install base |
+| `AVModule.delay_between_play` | No | Non-negative integer (ms) in the use-case YAML; default 0 |
+| `AVModule.L4Test` | Yes | Sequence of testcase mappings with `tcid`, `action`, and `stream_name` |
 
 
 #### 4.2.2 Stream configuration (`av_test_configurations/vts_l4_av_stream_config.yaml`)
 
-The file has 37 streams. Each stream id is derived from its file name. The names come from the test case document: 16 match the Polaris stream paths exactly. The other 21 use the document name and are marked `TO CONFIRM` until Sky confirms them (see `docs/L4_Stream_Mapping.md`).
+Each stream is an item in the `AVStreams` sequence. Its `id` is used by the binary to identify the stream.
 
 ```yaml
 AVStreams:
-  vts_h264_1080p_sdr_60_0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec:
-    input: "Audio_Video/HD/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4"    # relative path on the stream server; the file is stored under its file name
+  - id: test_001_mp4
+    input: "Video/test_001.mp4"       # relative path on the stream server; the file is stored under its file name
     duration: 60                      # seconds
     audio_frames: 1875
     video_frames: 3600

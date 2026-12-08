@@ -17,7 +17,7 @@ fi
 
 RDK_SDK_ENV=${RDK_SDK_ENV:-/opt/toolchains/rdk-glibc-x86_64-arm-toolchain/environment-setup-armv7vet2hf-neon-oe-linux-gnueabi}
 UT_CORE_VERSION=${UT_CORE_VERSION:-5.1.0}
-UT_CONTROL_VERSION=${UT_CONTROL_VERSION:-2.1.0}
+UT_CONTROL_VERSION=${UT_CONTROL_VERSION:-2.1.1}
 
 UT_CORE_DIR=${WORK_DIR}/ut-core
 UT_CONTROL_DIR=${WORK_DIR}/ut-control
