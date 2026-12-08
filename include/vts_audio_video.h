@@ -1,46 +1,46 @@
 /** @file vts_audio_video.h
- * @brief Declares the common L4 audio/video scenario test interface.
+ * @brief UT Core test runner for the AV L4 suites.
  */
 #ifndef VTS_AUDIO_VIDEO_H
 #define VTS_AUDIO_VIDEO_H
 
-#include "vts_pipeline_management.h"
-#include "vts_verification.h"
-
+#include <cstdint>
 #include <string>
 
-/** Runs the shared GstValidate scenarios used by the L4 test suite. */
-class RDKAudioVideo {
-public:
-    /** Constructs the runner and its platform pipeline-management layer. */
-    RDKAudioVideo();
+#include "vts_configuration.h"
+#include "vts_test_config.h"
 
-    /** Prints the UT smoke-test message. */
-    void helloWorld();
+void registerAvTestGroups();
 
-    /** Runs the configured pause/resume playback scenario. */
-    bool runPauseValidationScenario();
+/**
+ * Runs one use case of the AV tests: every entry of its use-case file, in file order.
+ *
+ * Each entry plays its stream with the scenario of its action. When the configuration sets userChoice, the
+ * operator is asked for a Y/N verdict after each stream. The use case passes only if every entry passes.
+ *
+ * @param useCase Use case and UT Core test name, for example "NormalPlayback".
+ * @return true when the use case passes.
+ */
+bool runConfiguredTest(const std::string& useCase);
 
-    /** Runs the configured forward-seek playback scenario. */
-    bool runForwardSeekValidationScenario();
-
-    /**
-     * Builds and executes one named GstValidate scenario.
-     * @param configuration Runtime platform and pipeline configuration.
-     * @param scenarioName Supported scenario identifier.
-     * @param fileUri Media input used by the scenario.
-     * @return True when pipeline execution passes.
-     */
-    bool runScenario(const L4Configuration& configuration,
-                          const std::string& scenarioName,
-                          const std::string& fileUri = "");
-//    bool testAudioFile(const std::string& filePath);
-
-private:
-    PipelineManagementLayer pipelineManagementLayer;
-
-};
-
-
+/**
+ * Plays one media file with a GstValidate scenario on the platform pipeline and evaluates the run.
+ *
+ * @param configuration Platform configuration (pipeline elements and sinks).
+ * @param suite Suite of the test (e.g. NormalPlayback). Selects which scenario checks run for it.
+ * @param scenarioPath Absolute path of the .scenario file, read by GstValidate.
+ * @param mediaPath Absolute path of the media file.
+ * @param timeoutS Time limit of the run in seconds. The run is failed when it expires.
+ * @param expectedVideoFrames Total video frames of the stream from the stream configuration; 0 when unknown.
+ * @param expectedDurationS Stream duration in seconds from the stream configuration; 0 when unknown.
+ * @return true when all normal-playback checks pass (see NormalPlaybackChecks in vts_verification.h).
+ */
+bool runScenarioFile(const L4Configuration& configuration,
+                     const std::string& suite,
+                     const std::string& scenarioPath,
+                     const std::string& mediaPath,
+                     uint32_t timeoutS,
+                     uint32_t expectedVideoFrames,
+                     uint32_t expectedDurationS);
 
 #endif // VTS_AUDIO_VIDEO_H
