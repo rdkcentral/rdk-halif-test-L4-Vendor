@@ -33,23 +33,6 @@ namespace {
 constexpr const char *gpchDefaultVdecStatusPath =
     "/sys/class/vdec/vdec_status";
 
-/**
- * @brief Returns a validated decoder status path.
- *
- * Only the known safe status path is accepted from the environment.
- * Any unset, empty, or unexpected value falls back to the default path.
- */
-std::string getValidatedVdecStatusPath()
-{
-    const char *configuredPath = std::getenv("VDEC_STATUS_PATH");
-    if (configuredPath == nullptr || *configuredPath == '\0') {
-        return gpchDefaultVdecStatusPath;
-    }
-    if (std::string(configuredPath) == gpchDefaultVdecStatusPath) {
-        return configuredPath;
-    }
-    return gpchDefaultVdecStatusPath;
-}
 
 /**
  * @brief Reads one error count from the decoder status file.
@@ -62,7 +45,8 @@ AmlogicErrorCountCheck_t
 validateErrorCount(const std::regex &propertyPattern,
                    const std::string &label)
 {
-    const std::string path = getValidatedVdecStatusPath();
+    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
+    const std::string path = configuredPath && *configuredPath ? configuredPath : gpchDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
@@ -151,11 +135,9 @@ validateAmlogicFrameDimensions(int inputWidth, int inputHeight)
 {
     if (inputWidth <= 0 || inputHeight <= 0) {
         return {true, false, "Input video dimensions are unavailable"};
-    } // end if
-    const char *configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath
-                                 ? configuredPath
-                                 : gpchDefaultVdecStatusPath;
+    }
+    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
+    const std::string path = configuredPath && *configuredPath ? configuredPath : gpchDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
@@ -230,7 +212,8 @@ validateAmlogicFrameDimensions(int inputWidth, int inputHeight)
 AmlogicDropCountCheck_t
 validateAmlogicDropCount(std::uint64_t allowedDrops)
 {
-    const std::string path = getValidatedVdecStatusPath();
+    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
+    const std::string path = configuredPath && *configuredPath ? configuredPath : gpchDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
