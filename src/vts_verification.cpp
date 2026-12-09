@@ -458,12 +458,15 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkBufferStatus(
            "allowedFrameDrops=%u expectedVideoFrames=%u",
            configuration.frameDropThresholdPercent,
            configuration.uiAllowedFrameDrops, expectedVideoFrames);
+    const bool bUseSinkStats =
+        observations.bSinkStatsAvailable &&
+        observations.sinkStatsDroppedFrames >=
+            observations.qosDroppedFrames;
     const std::uint64_t droppedFrames =
-        observations.bSinkStatsAvailable
-            ? observations.sinkStatsDroppedFrames
-            : observations.qosDroppedFrames;
+        bUseSinkStats ? observations.sinkStatsDroppedFrames
+                      : observations.qosDroppedFrames;
     const std::string droppedSource =
-        observations.bSinkStatsAvailable
+        bUseSinkStats
             ? "sink stats property"
             : "QOS from '" + observations.qosDroppedSource + "'";
     const bool judgedByPercent = expectedVideoFrames > 0;
