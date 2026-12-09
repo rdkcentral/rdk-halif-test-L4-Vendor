@@ -384,6 +384,23 @@ std::uint64_t structure_u64(const GstStructure* structure, const char* field)
     return 0;
 }
 
+/** Counts critical GstValidate reports currently retained by the runner. */
+std::uint64_t critical_report_count(GstValidateRunner* runner)
+{
+    GList* reports = gst_validate_runner_get_reports(runner);
+    std::uint64_t count = 0;
+    for (GList* item = reports; item; item = item->next) {
+        const auto* report = static_cast<GstValidateReport*>(item->data);
+        if (report && report->level == GST_VALIDATE_REPORT_LEVEL_CRITICAL) {
+            ++count;
+        }
+    }
+    g_list_free_full(reports, [](gpointer report) {
+        gst_validate_report_unref(static_cast<GstValidateReport*>(report));
+    });
+    return count;
+}
+
 /** Reads the sink's stats property when the sink exposes one. */
 void poll_sink_stats(RunContext* context)
 {
@@ -540,7 +557,7 @@ bool runScenarioFile(const L4Configuration& configuration,
 
     UT_LOG("Running GStreamer Validate scenario %s on %s", scenarioPath.c_str(), absoluteMedia.c_str());
 
-    const guint reportsBefore = gst_validate_runner_get_reports_count(runner);
+    const std::uint64_t criticalReportsBefore = critical_report_count(runner);
     MainLoopPtr loop(g_main_loop_new(nullptr, FALSE));
     RunContext context{loop.get(), pipeline.get(), sink.get(), {}, mediaInfo, configuration.allowedFrameDrops};
     context.observations.timingChecksApply = suite == "NormalPlayback";
@@ -604,13 +621,19 @@ bool runScenarioFile(const L4Configuration& configuration,
     poll_decoder_error_counts(&context);
     gst_element_set_state(pipeline.get(), GST_STATE_NULL);
 
-    const guint validateReports = gst_validate_runner_get_reports_count(runner) - reportsBefore;
+    PlaybackObservations& observations = context.observations;
     gst_validate_runner_exit(runner, TRUE);
+    const std::uint64_t criticalReportsAfter = critical_report_count(runner);
+    observations.validateCriticalReportCount = criticalReportsAfter >= criticalReportsBefore
+                                                   ? criticalReportsAfter - criticalReportsBefore
+                                                   : 0;
+    if (observations.validateCriticalReportCount > 0) {
+        UT_LOG_ERROR("GStreamer Validate reported %llu critical report(s)",
+                     static_cast<unsigned long long>(observations.validateCriticalReportCount));
+    }
 
     gst_bus_remove_signal_watch(bus.get());
 
-    PlaybackObservations& observations = context.observations;
-    observations.validateReportCount = validateReports;
     std::uint64_t audioBuffers = 0;
     buffer_pts_span(context.audioTimeline, observations.audioFirstPtsS, observations.audioLastPtsS, audioBuffers);
     observations.audioPlaybackBuffers = audioBuffers;
@@ -624,6 +647,7 @@ bool runScenarioFile(const L4Configuration& configuration,
     log_check(label, "buffer_flow", result.bufferFlow);
     log_check(label, "buffer_status", result.bufferStatus);
     log_check(label, "av_sync", result.avSync);
+    log_check(label, "completion", result.completion);
     log_check(label, "pipeline_state", result.pipelineState);
     log_check(label, "audio_caps", result.audioCaps);
     log_check(label, "audio_duration", result.audioDuration);

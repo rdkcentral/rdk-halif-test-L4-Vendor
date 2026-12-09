@@ -160,6 +160,7 @@ NormalPlaybackResult NormalPlaybackChecks::evaluate(const PlaybackObservations& 
 {
     UT_LOG("DEBUG evaluate invoked: hasVideo=%d", expected.hasVideo ? 1 : 0);
     NormalPlaybackResult result;
+    result.completion = checkCompletion(observations);
     result.pipelineState = checkPipelineState(observations);
     result.audioCaps = checkAudioCaps(observations, expected);
     result.audioDuration = checkAudioDuration(observations, expected);
@@ -404,3 +405,19 @@ NormalPlaybackCheck NormalPlaybackChecks::checkPipelineState(const PlaybackObser
     return {true, "Pipeline reached PLAYING with no unexpected state changes"};
 }
 
+/** Checks the run reached EOS without an error or a critical GstValidate report. */
+NormalPlaybackCheck NormalPlaybackChecks::checkCompletion(const PlaybackObservations& observations)
+{
+    UT_LOG("DEBUG checkCompletion invoked: reachedEos=%d", observations.reachedEos ? 1 : 0);
+    if (observations.failed) {
+        return {false, "Pipeline reported an error"};
+    }
+    if (observations.validateCriticalReportCount > 0) {
+        return {false, "GstValidate reported " + std::to_string(observations.validateCriticalReportCount) +
+                           " critical report(s)"};
+    }
+    if (!observations.reachedEos) {
+        return {false, "Run stopped without reaching EOS"};
+    }
+    return {true, "Reached EOS"};
+}
