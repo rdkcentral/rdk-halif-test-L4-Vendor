@@ -33,6 +33,25 @@ namespace {
 constexpr const char *gpchDefaultVdecStatusPath =
     "/sys/class/vdec/vdec_status";
 
+/**
+ * @brief Validates an optional override path from environment.
+ *
+ * Accept only absolute paths with safe characters and no ".." segments.
+ */
+bool isValidStatusPath(const std::string &candidate)
+{
+    if (candidate.empty() == true || candidate[0] != '/') {
+        return false;
+    } // end if
+    if (candidate.find("..") != std::string::npos) {
+        return false;
+    } // end if
+    if (candidate.find_first_of("\r\n\t") != std::string::npos) {
+        return false;
+    } // end if
+    static const std::regex safePathPattern(R"(^/[A-Za-z0-9._/\-]+$)");
+    return std::regex_match(candidate, safePathPattern);
+} // end isValidStatusPath
 
 /**
  * @brief Reads one error count from the decoder status file.
@@ -45,8 +64,14 @@ AmlogicErrorCountCheck_t
 validateErrorCount(const std::regex &propertyPattern,
                    const std::string &label)
 {
-    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath ? configuredPath : gpchDefaultVdecStatusPath;
+    const char *configuredPath = std::getenv("VDEC_STATUS_PATH");
+    std::string path = gpchDefaultVdecStatusPath;
+    if (configuredPath != nullptr && *configuredPath != '\0') {
+        const std::string candidatePath(configuredPath);
+        if (isValidStatusPath(candidatePath) == true) {
+            path = candidatePath;
+        }
+    }
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
