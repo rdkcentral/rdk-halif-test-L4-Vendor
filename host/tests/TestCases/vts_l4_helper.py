@@ -4,7 +4,7 @@
 # * If not stated otherwise in this file or this component's LICENSE file the
 # * following copyright and licenses apply:
 # *
-# * Copyright 2025 RDK Management
+# * Copyright 2026 RDK Management
 # *
 # * Licensed under the Apache License, Version 2.0 (the "License");
 # * you may not use this file except in compliance with the License.
@@ -52,12 +52,19 @@ class VTSTestHelperClass(utHelperClass):
             stream_name (str): The name of the stream file.
         """
         _, stream_ext = os.path.splitext(stream_name)
-        return stream_ext.lstrip('.') if stream_ext else "mp4"
+        return stream_ext.lstrip(".") if stream_ext else "mp4"
 
-    def __init__(self, module_name: str, test_name: str, qc_id: str,
-                 test_suites: list = None, l4_yaml_path: str = None,
-                 setup_file_name: str = None, test_config_file_name: str = None,
-                 log: logModule = None):
+    def __init__(
+        self,
+        module_name: str,
+        test_name: str,
+        qc_id: str,
+        test_suites: list = None,
+        l4_yaml_path: str = None,
+        setup_file_name: str = None,
+        test_config_file_name: str = None,
+        log: logModule = None,
+    ):
         """
         Initializes the helper class.
 
@@ -76,7 +83,11 @@ class VTSTestHelperClass(utHelperClass):
         self.qc_id = qc_id
         self.test_suites = test_suites or []
         # Default L4 YAML path based on module name
-        default_l4_path = f"vts_l4_{module_name.lower()}_test_info.yaml" if module_name else "vts_l4_test_info.yaml"
+        default_l4_path = (
+            f"vts_l4_{module_name.lower()}_test_info.yaml"
+            if module_name
+            else "vts_l4_test_info.yaml"
+        )
         self.l4_yaml_path = l4_yaml_path or os.path.join(dir_path, default_l4_path)
         self.rack_device = "dut"
 
@@ -102,7 +113,9 @@ class VTSTestHelperClass(utHelperClass):
 
         # Initialize sessions
         self.instance_list = self.test_setup.fields.get("num_of_instances", 1)
-        self.hal_sessions = [self.dut.getConsoleSession(f"ssh_hal_test_{i}") for i in range(self.instance_list)]
+        self.hal_sessions = [
+            self.dut.getConsoleSession(f"ssh_hal_test_{i}") for i in range(self.instance_list)
+        ]
         for session in self.hal_sessions:
             session.prompt = self.prompt
 
@@ -128,7 +141,9 @@ class VTSTestHelperClass(utHelperClass):
                 final_profile = os.path.join(directory, f"{name}_instance_{i+1}{ext}")
             self.module_config_profile_files.append(final_profile)
 
-            profile_file_path = os.path.join(self.profile_path, os.path.basename(final_profile)).replace("\\", "/")
+            profile_file_path = os.path.join(
+                self.profile_path, os.path.basename(final_profile)
+            ).replace("\\", "/")
             # Append profile path to execution command
             self.test_config.test.execute = self.test_config.test.execute
 
@@ -163,9 +178,11 @@ class VTSTestHelperClass(utHelperClass):
             urls = []
             self.test_streams = []
             for spath in streams:
-                full_url = os.path.join(self.stream_download_url, str(spath).lstrip('/'))
+                full_url = os.path.join(self.stream_download_url, str(spath).lstrip("/"))
                 urls.append(full_url)
-                self.test_streams.append(os.path.join(self.download_path, os.path.basename(str(spath))))
+                self.test_streams.append(
+                    os.path.join(self.download_path, os.path.basename(str(spath)))
+                )
 
             self.downloadToDevice(urls, self.download_path, self.rack_device, True)
             return True
@@ -185,7 +202,8 @@ class VTSTestHelperClass(utHelperClass):
         Parses stream name to extract metadata from the filename pattern.
 
         Args:
-            stream_name (str): Stream name (e.g., "vts_h264_1440p_sdr_23f_BT709_YCbCr420_18M_aac_16000_1ch_1024k_a939_v1439_61sec.mp4").
+            stream_name (str): Stream name (e.g.,
+            "vts_h264_1440p_sdr_23f_BT709_YCbCr420_18M_aac_16000_1ch_1024k_a939_v1439_61sec.mp4").
             tcid (str): Test case ID (e.g., "VTS_L4_H264_AAC1001").
 
         Returns:
@@ -202,13 +220,15 @@ class VTSTestHelperClass(utHelperClass):
         # ZZsec = duration in seconds (e.g., 61sec)
         # Optional: aeXXX = audio error frames, veYYY = video error frames
 
-        pattern = r'^(.*?)_a(\d+)_v(\d+)_(\d+)sec(_ae(\d+))?(_ve(\d+))?(?:\.[^.]+)?$'
+        pattern = r"^(.*?)_a(\d+)_v(\d+)_(\d+)sec(_ae(\d+))?(_ve(\d+))?(?:\.[^.]+)?$"
         match = re.match(pattern, base_name)
 
         if not match:
             self.log.info(f"Could not parse stream name pattern: {stream_name}")
             if not stream_ext:
-                self.log.info(f"No extension found in stream name: {stream_name}. Defaulting to .mp4")
+                self.log.info(
+                    f"No extension found in stream name: {stream_name}. Defaulting to .mp4"
+                )
                 stream_ext = "mp4"
             # Return defaults if parsing fails
             input == stream_name
@@ -221,14 +241,14 @@ class VTSTestHelperClass(utHelperClass):
                 "audio_frames": 00,
                 "video_frames": 00,
                 "audio_error_frames": 0,
-                "video_error_frames": 0
+                "video_error_frames": 0,
             }
 
         # Extract groups from regex match
         groups = match.groups()
         audio_frames = int(groups[1])  # aXXX
         video_frames = int(groups[2])  # vYYY
-        duration = int(groups[3])       # ZZsec
+        duration = int(groups[3])  # ZZsec
 
         # Check for error frames (optional groups)
         audio_error_frames = int(groups[5]) if groups[5] else 0  # aeXXX
@@ -243,10 +263,14 @@ class VTSTestHelperClass(utHelperClass):
             "audio_frames": audio_frames,
             "video_frames": video_frames,
             "audio_error_frames": audio_error_frames,
-            "video_error_frames": video_error_frames
+            "video_error_frames": video_error_frames,
         }
 
-        self.log.debug(f"Parsed stream {stream_name}: duration={duration}s, audio_frames={audio_frames}, video_frames={video_frames}, audio_errors={audio_error_frames}, video_errors={video_error_frames}")
+        self.log.debug(
+            f"Parsed stream {stream_name}: duration={duration}s,"
+            f" audio_frames={audio_frames}, video_frames={video_frames},"
+            f" audio_errors={audio_error_frames}, video_errors={video_error_frames}"
+        )
         return stream_info
 
     @staticmethod
@@ -254,15 +278,18 @@ class VTSTestHelperClass(utHelperClass):
         """
         Builds an AVStreams entry from a stream file name such as
         vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4.
-        The name is used unchanged as the file to download. The extension is removed only for parsing.
+        The name is used unchanged as the file to download. The extension is removed only for
+        parsing.
 
         Returns:
             dict or None if the name does not follow the naming pattern.
         """
-        ext_match = re.match(r'^(.*)\.(mp4|webm)$', stream_id)
+        ext_match = re.match(r"^(.*)\.(mp4|webm)$", stream_id)
         if not ext_match:
             return None
-        match = re.match(r'^(.*?)_a(\d+)_v(\d+)_(\d+)sec(_ae(\d+))?(_ve(\d+))?$', ext_match.group(1))
+        match = re.match(
+            r"^(.*?)_a(\d+)_v(\d+)_(\d+)sec(_ae(\d+))?(_ve(\d+))?$", ext_match.group(1)
+        )
         if not match:
             return None
         return {
@@ -277,18 +304,20 @@ class VTSTestHelperClass(utHelperClass):
     @staticmethod
     def stream_id_from_name(stream_name):
         """
-        Short id of a stream for AVStreams: the file name without extension, cut before the frame-rate
+        Short id of a stream for AVStreams: the file name without extension, cut before the
+        frame-rate
         part, with dots replaced by underscores.
 
         Returns:
             str: For example vts_h264_1080p_sdr_60 for vts_h264_1080p_sdr_60.0f_BT709_....
         """
-        stem = re.sub(r'\.(mp4|webm)$', '', stream_name)
-        return re.split(r'\.\d+f_', stem)[0].replace('.', '_')
+        stem = re.sub(r"\.(mp4|webm)$", "", stream_name)
+        return re.split(r"\.\d+f_", stem)[0].replace(".", "_")
 
     def read_test_selection(self):
         """
-        Reads the test selection without writing any file: the AVModule settings, the actions and the
+        Reads the test selection without writing any file: the AVModule settings, the actions and
+        the
         use cases. Configuration files are generated per test case, not here.
 
         Returns:
@@ -299,47 +328,68 @@ class VTSTestHelperClass(utHelperClass):
                     entries is a list of {"tcid", "action", "stream", "raw"}.
         """
         try:
-            with open(self.l4_yaml_path, 'r') as f:
+            with open(self.l4_yaml_path, "r") as f:
                 module = (yaml.safe_load(f) or {}).get("AVModule") or {}
             actions = {a.get("id"): a.get("scenario") for a in (module.get("actions") or [])}
             if not actions:
                 self.log.error("AVModule.actions in vts_l4_test_info.yaml is empty")
                 return None
-            include_keys = sorted((k for k in module if re.fullmatch(r"include_\d+", k)),
-                                  key=lambda k: int(k.split("_")[1]))
+            include_keys = sorted(
+                (k for k in module if re.fullmatch(r"include_\d+", k)),
+                key=lambda k: int(k.split("_")[1]),
+            )
             use_cases = []
             for key in include_keys:
                 source = os.path.join(os.path.dirname(self.l4_yaml_path), module[key])
                 name = os.path.splitext(os.path.basename(source))[0]
-                with open(source, 'r') as f:
+                with open(source, "r") as f:
                     use_case = (yaml.safe_load(f) or {}).get("AVModule") or {}
                 if use_case.get("name") != name:
-                    self.log.error(f"{source} must set AVModule.name to {name}, got {use_case.get('name')}")
+                    self.log.error(
+                        f"{source} must set AVModule.name to {name}, got {use_case.get('name')}"
+                    )
                     return None
                 entries = []
-                for item in (use_case.get("L4Test") or []):
+                for item in use_case.get("L4Test") or []:
                     item = item or {}
-                    tcid, action, stream = item.get("tcid"), item.get("action"), item.get("stream_name")
+                    tcid, action, stream = (
+                        item.get("tcid"),
+                        item.get("action"),
+                        item.get("stream_name"),
+                    )
                     if not (tcid and action and stream):
-                        self.log.error(f"{name}: L4Test entry needs tcid, action and stream_name: {item}")
+                        self.log.error(
+                            f"{name}: L4Test entry needs tcid, action and stream_name: {item}"
+                        )
                         return None
                     if action not in actions:
-                        self.log.error(f"{name} {tcid}: action '{action}' is not in AVModule.actions "
-                                       f"of vts_l4_test_info.yaml")
+                        self.log.error(
+                            f"{name} {tcid}: action '{action}' is not in AVModule.actions "
+                            f"of vts_l4_test_info.yaml"
+                        )
                         return None
                     entries.append({"tcid": tcid, "action": action, "stream": stream, "raw": item})
                 if not entries:
                     self.log.error(f"{name} has no uncommented L4Test entries")
                     return None
-                use_cases.append({"name": name, "source": source, "module": use_case, "entries": entries})
+                use_cases.append(
+                    {"name": name, "source": source, "module": use_case, "entries": entries}
+                )
         except Exception as e:
             self.log.error(f"Failed to read L4 test selection or streams_config: {e}")
             return None
         return module, actions, use_cases
 
-    def generate_l4_yaml_files_for_test_case(self, module: dict, actions: dict, use_case: dict,
-                                             test_case: dict, test_config_path: str,
-                                             stream_config_path: str, use_case_path: str) -> bool:
+    def generate_l4_yaml_files_for_test_case(
+        self,
+        module: dict,
+        actions: dict,
+        use_case: dict,
+        test_case: dict,
+        test_config_path: str,
+        stream_config_path: str,
+        use_case_path: str,
+    ) -> bool:
         """
         Generates the configuration files of one test case: the global AV test configuration, the
         stream configuration for its stream, and a use-case file that holds only its entry.
@@ -360,43 +410,68 @@ class VTSTestHelperClass(utHelperClass):
             stream_name = test_case["stream"]
             parsed = self.stream_entry_from_name(stream_name)
             if parsed is None:
-                self.log.error(f"{test_case['tcid']}: stream {stream_name} does not match the naming pattern")
+                self.log.error(
+                    f"{test_case['tcid']}: stream {stream_name} does not match the naming pattern"
+                )
                 return False
             stream_id = self.stream_id_from_name(stream_name)
 
-            header = ("# Generated by vts_l4_test_og.py from vts_l4_test_info.yaml and streams_config/. "
-                      "Do not edit.\n")
-            module_out = {k: v for k, v in module.items()
-                          if not re.fullmatch(r"include_\d+", k) and k != "actions"}
-            module_out.update({
-                "streams_config_dir": "av_test_configurations/streams_config",
-                "userChoice": self.cpe.get("playback_manual_verification", 1) == 1,
-                "actions": [{"id": k, "scenario": v} for k, v in actions.items()],
-            })
+            header = (
+                "# Generated by vts_l4_test_og.py from vts_l4_test_info.yaml and streams_config/. "
+                "Do not edit.\n"
+            )
+            module_out = {
+                k: v
+                for k, v in module.items()
+                if not re.fullmatch(r"include_\d+", k) and k != "actions"
+            }
+            module_out.update(
+                {
+                    "streams_config_dir": "av_test_configurations/streams_config",
+                    "userChoice": self.cpe.get("playback_manual_verification", 1) == 1,
+                    "actions": [{"id": k, "scenario": v} for k, v in actions.items()],
+                }
+            )
             test_config = {
                 "AVModule": module_out,
-                "stream_config_files": [{"path": "av_test_configurations/vts_l4_av_stream_config.yaml"}],
+                "stream_config_files": [
+                    {"path": "av_test_configurations/vts_l4_av_stream_config.yaml"}
+                ],
             }
             stream_config = {"AVStreams": [{"id": stream_id, **parsed}]}
             single = {"AVModule": {**use_case["module"], "L4Test": [test_case["raw"]]}}
 
-            outputs = ((test_config_path, test_config),
-                       (stream_config_path, stream_config),
-                       (use_case_path, single))
+            outputs = (
+                (test_config_path, test_config),
+                (stream_config_path, stream_config),
+                (use_case_path, single),
+            )
             for path, content in outputs:
-                with open(path, 'w') as f:
+                with open(path, "w") as f:
                     f.write(header + yaml.safe_dump(content, sort_keys=False))
-            self.log.info(f"Generated {test_config_path}, {stream_config_path} and {use_case_path} "
-                          f"for TCID: {test_case['tcid']}")
+            self.log.info(
+                f"Generated {test_config_path}, {stream_config_path} and {use_case_path} "
+                f"for TCID: {test_case['tcid']}"
+            )
             return True
         except Exception as e:
-            self.log.error(f"Failed to generate L4 YAML files for TCID {test_case.get('tcid')}: {e}")
+            self.log.error(
+                f"Failed to generate L4 YAML files for TCID {test_case.get('tcid')}: {e}"
+            )
             return False
 
-    def copy_yaml_and_stream(self, test_config_path: str, stream_config_path: str, use_case_path: str,
-                             stream_name: str, tcid: str, use_case_name: str) -> bool:
+    def copy_yaml_and_stream(
+        self,
+        test_config_path: str,
+        stream_config_path: str,
+        use_case_path: str,
+        stream_name: str,
+        tcid: str,
+        use_case_name: str,
+    ) -> bool:
         """
-        Copies the configuration files, the use-case file and the stream of one test case to the DUT.
+        Copies the configuration files, the use-case file and the stream of one test case to the
+        DUT.
 
         Args:
             test_config_path (str): Local path of vts_l4_av_test_config.yaml.
@@ -412,8 +487,9 @@ class VTSTestHelperClass(utHelperClass):
         try:
             self.utilities.sftpCopy(self.hal_sessions[0], test_config_path, self.test_config_path)
             self.utilities.sftpCopy(self.hal_sessions[0], stream_config_path, self.test_config_path)
-            self.utilities.sftpCopy(self.hal_sessions[0], use_case_path,
-                                    f"{self.test_config_path}/streams_config")
+            self.utilities.sftpCopy(
+                self.hal_sessions[0], use_case_path, f"{self.test_config_path}/streams_config"
+            )
             self.log.info(f"Copied configuration files and {use_case_name}.yaml for TCID {tcid}")
         except Exception as e:
             self.log.error(f"Failed to copy configuration files for TCID {tcid}: {e}")
@@ -430,10 +506,13 @@ class VTSTestHelperClass(utHelperClass):
                                      Defaults to False (automatic verification).
 
         Returns:
-            bool: Verification result (True if the AV playback is fine without artifacts, False otherwise).
+            bool: Verification result (True if the AV playback is fine without artifacts, False
+            otherwise).
         """
         if manual == True:
-            return self.testUserResponse.getUserYN("Is AV playback is fine without artifacts (Y/N):")
+            return self.testUserResponse.getUserYN(
+                "Is AV playback is fine without artifacts (Y/N):"
+            )
         else:
             # TODO: Add automation verification methods
             return False
@@ -460,15 +539,19 @@ class VTSTestHelperClass(utHelperClass):
 
                 # Copy the artifact to the DUT
                 self.utilities.sftpCopy(self.hal_sessions[0], artifact_path, self.target_workspace)
-                self.copied_binaries.append(os.path.join(self.target_workspace, os.path.basename(artifact_path)))
+                self.copied_binaries.append(
+                    os.path.join(self.target_workspace, os.path.basename(artifact_path))
+                )
                 self.log.info(f"Copied {artifact_path} to {self.target_workspace}")
                 self.utilities.change_directory(self.hal_sessions[0], self.target_workspace)
 
                 # Extract if the artifact is a tar.gz file
-                self.utilities.untar(self.hal_sessions[0], os.path.basename(artifact_path), self.target_workspace)
+                self.utilities.untar(
+                    self.hal_sessions[0], os.path.basename(artifact_path), self.target_workspace
+                )
                 self.log.info(f"Extracted {artifact_path} in {self.target_workspace}")
 
-            # Ensure run.sh is executable
+                # Ensure run.sh is executable
                 self.utilities.change_directory(self.hal_sessions[0], self.run_path)
             return True
         except Exception as e:
@@ -578,9 +661,14 @@ class VTSTestHelperClass(utHelperClass):
 
             run_summary_found = "Run Summary:" in output and "Segmentation fault" not in output
             if not run_summary_found:
-                self.log.error(f"[Instance {i}] Run Summary not found - test case likely crashed. Marking as FAILED.")
+                self.log.error(
+                    f"[Instance {i}] Run Summary not found - test case likely crashed."
+                    f" Marking as FAILED."
+                )
                 # Restart the menu to recover the session for next tests
-                self.log.info(f"[Instance {i}] Restarting ut_menu to prepare for next test cases...")
+                self.log.info(
+                    f"[Instance {i}] Restarting ut_menu to prepare for next test cases..."
+                )
                 ut_menu.stop()
                 ut_menu.start()
                 # Mark this test as failed and skip retry (don't run the same crashed test again)

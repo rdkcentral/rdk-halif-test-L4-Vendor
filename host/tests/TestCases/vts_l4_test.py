@@ -4,7 +4,7 @@
 # * If not stated otherwise in this file or this component's LICENSE file the
 # * following copyright and licenses apply:
 # *
-# * Copyright 2025 RDK Management
+# * Copyright 2026 RDK Management
 # *
 # * Licensed under the Apache License, Version 2.0 (the "License");
 # * you may not use this file except in compliance with the License.
@@ -52,27 +52,35 @@ class L4TestClass(VTSTestHelperClass):
             test_name="L4_AVModule",
             qc_id="L4_001",
             test_suites=["AVModule"],
-            l4_yaml_path=os.path.join(os.path.dirname(os.path.realpath(__file__)), "vts_l4_test_info.yaml"),
+            l4_yaml_path=os.path.join(
+                os.path.dirname(os.path.realpath(__file__)), "vts_l4_test_info.yaml"
+            ),
             setup_file_name="vts_l4_test_setup.yaml",
             test_config_file_name="vts_l4_test_setup.yaml",
-            log=log
+            log=log,
         )
 
     def testPrepareFunction(self):
-        TRANSFER_LOCAL_FILE = dir_path + "/" + self.test_config.fields["test"]["artifacts"].pop() or None
+        TRANSFER_LOCAL_FILE = (
+            dir_path + "/" + self.test_config.fields["test"]["artifacts"].pop() or None
+        )
         if TRANSFER_LOCAL_FILE is None or not os.path.exists(TRANSFER_LOCAL_FILE):
             self.log.error(f"VTS unified test package not found: {TRANSFER_LOCAL_FILE}")
             return False
         TRANSFER_REMOTE_DIR = self.cpe.get("target_directory")
         self.session.write(f"mkdir -p {TRANSFER_REMOTE_DIR}")
         TRANSFER_REMOTE_FILE = f"{TRANSFER_REMOTE_DIR}/{os.path.basename(TRANSFER_LOCAL_FILE)}"
-        self.log.stepStart(f'Transfer {TRANSFER_LOCAL_FILE} to {TRANSFER_REMOTE_DIR} on DUT')
+        self.log.stepStart(f"Transfer {TRANSFER_LOCAL_FILE} to {TRANSFER_REMOTE_DIR} on DUT")
         self.utilities.sftpCopy(self.hal_sessions[0], TRANSFER_LOCAL_FILE, TRANSFER_REMOTE_DIR)
-        self.log.stepResult(True, 'File transferred to DUT and verified')
-        self.log.stepStart('Extract VTS unified test package on DUT')
-        # Run tar in the foreground and wait for its exit status, so the test does not start while files are still being written.
+        self.log.stepResult(True, "File transferred to DUT and verified")
+        self.log.stepStart("Extract VTS unified test package on DUT")
+        # Run tar in the foreground and wait for its exit status, so the test does not start while
+        # files are still being written.
         session = self.hal_sessions[0]
-        session.write(f"cd {TRANSFER_REMOTE_DIR} && tar -zxf {os.path.basename(TRANSFER_LOCAL_FILE)}; echo TAR_RC=$?")
+        session.write(
+            f"cd {TRANSFER_REMOTE_DIR} && tar -zxf"
+            f" {os.path.basename(TRANSFER_LOCAL_FILE)}; echo TAR_RC=$?"
+        )
         output = ""
         exit_code = None
         deadline = time.time() + TAR_EXTRACT_TIMEOUT_S
@@ -86,7 +94,10 @@ class L4TestClass(VTSTestHelperClass):
             return False
         # Confirm the files the test needs are in place before continuing.
         bundle_dir = f"{TRANSFER_REMOTE_DIR}/l4-rdk-audio-video"
-        session.write(f"test -x {bundle_dir}/bin/l4-rdk-audio-video && test -x {bundle_dir}/run.sh && echo BUNDLE_CHECK_OK")
+        session.write(
+            f"test -x {bundle_dir}/bin/l4-rdk-audio-video && test -x {bundle_dir}/run.sh"
+            f" && echo BUNDLE_CHECK_OK"
+        )
         check = session.read_until(session.prompt)
         if "BUNDLE_CHECK_OK" not in check:
             self.log.stepResult(False, f"Extracted bundle is incomplete in {bundle_dir}")
@@ -107,8 +118,10 @@ class L4TestClass(VTSTestHelperClass):
         final_result = True
         outputs = []
         results = []
-        test_suite_name = "L4AudioVideoTestSuite"  # UT Core suite registered in src/vts_audio_video.cpp
-        scenario_margin_s = 120                    # per-entry time limit added by the binary
+        test_suite_name = (
+            "L4AudioVideoTestSuite"  # UT Core suite registered in src/vts_audio_video.cpp
+        )
+        scenario_margin_s = 120  # per-entry time limit added by the binary
         self.waitTime = self.cpe.get("wait_time")
         self.module_name = "AVModule"
         socVendor = self.cpe.get("soc_vendor")
@@ -152,26 +165,46 @@ class L4TestClass(VTSTestHelperClass):
                     self.log.info(f"[Instance {i}] Starting test case...")
                     ut_menu.start()
 
-            self.log.stepStart(f"Test Suite: {test_suite_name} TCID: {tcid} Use case: {use_case_name} "
-                               f"Action: {action} Stream: {stream_name}")
+            self.log.stepStart(
+                f"Test Suite: {test_suite_name} TCID: {tcid} Use case: {use_case_name} "
+                f"Action: {action} Stream: {stream_name}"
+            )
 
-            # The files for this test case are written and copied before it runs, and overwritten for the next.
+            # The files for this test case are written and copied before it runs, and overwritten
+            # for the next.
             with tempfile.TemporaryDirectory() as tmp_dir:
                 use_case_path = os.path.join(tmp_dir, f"{use_case_name}.yaml")
-                if not self.generate_l4_yaml_files_for_test_case(module, actions, use_case, test_case,
-                                                                 test_config_path, stream_config_path,
-                                                                 use_case_path):
+                if not self.generate_l4_yaml_files_for_test_case(
+                    module,
+                    actions,
+                    use_case,
+                    test_case,
+                    test_config_path,
+                    stream_config_path,
+                    use_case_path,
+                ):
                     self.log.error(f"Failed to generate YAML files for TCID: {tcid}")
-                    self.log.stepResult(False, f"Test Suite: {test_suite_name} TCID: {tcid} "
-                                               f"(configuration not generated)")
+                    self.log.stepResult(
+                        False,
+                        f"Test Suite: {test_suite_name} TCID: {tcid} "
+                        f"(configuration not generated)",
+                    )
                     final_result = False
                     continue
 
-                if not self.copy_yaml_and_stream(test_config_path, stream_config_path, use_case_path,
-                                                 stream_name, tcid, use_case_name):
+                if not self.copy_yaml_and_stream(
+                    test_config_path,
+                    stream_config_path,
+                    use_case_path,
+                    stream_name,
+                    tcid,
+                    use_case_name,
+                ):
                     self.log.error(f"Failed to copy YAML files or stream for TCID: {tcid}")
-                    self.log.stepResult(False, f"Test Suite: {test_suite_name} TCID: {tcid} "
-                                               f"(files not copied to DUT)")
+                    self.log.stepResult(
+                        False,
+                        f"Test Suite: {test_suite_name} TCID: {tcid} " f"(files not copied to DUT)",
+                    )
                     final_result = False
                     continue
 
@@ -211,12 +244,14 @@ class L4TestClass(VTSTestHelperClass):
                     self.restart_required = True
                 self.log.error(f"Failed to collect results for TCID: {tcid}")
             results.append(result)
-            self.log.stepResult(result, f"Test Suite: {test_suite_name} TCID: {tcid} Action: {action}")
+            self.log.stepResult(
+                result, f"Test Suite: {test_suite_name} TCID: {tcid} Action: {action}"
+            )
 
             # Remove this test case's stream from the DUT
             self.test_clean_all_assets()
 
-            self.log.testResult(f'{test_suite_name} Finished')
+            self.log.testResult(f"{test_suite_name} Finished")
 
             if self.restart_required:
                 for i, ut_menu in enumerate(self.ut_menu):
@@ -230,7 +265,7 @@ class L4TestClass(VTSTestHelperClass):
 
     def testEndFunction(self, powerOff=False):
         self.test_cleanup()
-        self.log.info(f"Test ended. Clean Up Complete")
+        self.log.info("Test ended. Clean Up Complete")
 
 
 if __name__ == "__main__":

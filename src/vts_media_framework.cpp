@@ -1,30 +1,30 @@
-#** *****************************************************************************
-# *
-# * If not stated otherwise in this file or this component's LICENSE file the
-# * following copyright and licenses apply:
-# *
-# * Copyright 2025 RDK Management
-# *
-# * Licensed under the Apache License, Version 2.0 (the "License");
-# * you may not use this file except in compliance with the License.
-# * You may obtain a copy of the License at
-# *
-# *
-# * http://www.apache.org/licenses/LICENSE-2.0
-# *
-# * Unless required by applicable law or agreed to in writing, software
-# * distributed under the License is distributed on an "AS IS" BASIS,
-# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# * See the License for the specific language governing permissions and
-# * limitations under the License.
-# *
-#** ******************************************************************************
+/*
+ * If not stated otherwise in this file or this component's Licenses.txt
+ * file the following copyright and licenses apply:
+ *
+ * Copyright 2026 RDK Management
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+ * implied. See the License for the specific language governing
+ * permissions and limitations under the License.
+ */
 
 /** @file vts_media_framework.cpp
- * @brief Runs a GstValidate scenario file on the platform pipeline and evaluates the run.
+ * @brief Runs a GstValidate scenario file on the platform pipeline and
+ * evaluates the run.
  *
- * The scenario file is read by GstValidate from the device (scenario_dir in the AV test configuration).
- * The platform pipeline is created by PipelineManagementLayer; GstValidate monitors are attached to it.
+ * The scenario file is read by GstValidate from the device
+ * (scenario_dir in the AV test configuration). The platform pipeline is
+ * created by PipelineManagementLayer_t; GstValidate monitors are
+ * attached to it.
  */
 #include "vts_audio_video.h"
 
@@ -51,14 +51,22 @@
 #include <stdexcept>
 #include <string>
 
+static constexpr unsigned int uiSinkStatsIntervalMs = 250;  // period ms
+
 namespace {
 
 namespace fs = std::filesystem;
 
-/** Initializes GStreamer and GstValidate once per process and returns the shared runner. */
-GstValidateRunner* ensureGstValidateInitialized()
+
+/**
+ * @brief Initializes GStreamer and GstValidate once per process and
+ *        returns the shared runner.
+ *
+ * @return Shared runner, or nullptr when it cannot be created.
+ */
+GstValidateRunner *ensureGstValidateInitialized()
 {
-    static GstValidateRunner* runner = nullptr;
+    static GstValidateRunner *runner = nullptr;
     static std::once_flag once;
     std::call_once(once, [] {
         gst_init(nullptr, nullptr);
@@ -66,187 +74,296 @@ GstValidateRunner* ensureGstValidateInitialized()
         runner = gst_validate_runner_new();
     });
     return runner;
-}
+} // end ensureGstValidateInitialized
 
-struct GstObjectDeleter {
+struct GstObjectDeleter_t {
+    /**
+     * @brief Releases one reference to a GStreamer object or GLib main
+     *        loop when it is not null.
+     *
+     * @param object Object to release.
+     */
     void operator()(gpointer object) const
     {
-        if (object) gst_object_unref(object);
-    }
+        if (object != nullptr) {
+            gst_object_unref(object);
+        } // end if
+    } // end operator()
 };
 
 template <typename T>
-using GstObjectPtr = std::unique_ptr<T, GstObjectDeleter>;
+using GstObjectPtr_t = std::unique_ptr<T, GstObjectDeleter_t>;
 
-struct MainLoopDeleter {
-    void operator()(GMainLoop* loop) const
+struct MainLoopDeleter_t {
+    /**
+     * @brief Releases one reference to a GStreamer object or GLib main
+     *        loop when it is not null.
+     *
+     * @param loop GLib main loop to release.
+     */
+    void operator()(GMainLoop *loop) const
     {
-        if (loop) g_main_loop_unref(loop);
-    }
+        if (loop != nullptr) {
+            g_main_loop_unref(loop);
+        } // end if
+    } // end operator()
 };
 
-using MainLoopPtr = std::unique_ptr<GMainLoop, MainLoopDeleter>;
+using MainLoopPtr_t = std::unique_ptr<GMainLoop, MainLoopDeleter_t>;
 
-struct RunContext {
-    GMainLoop* loop;
-    GstElement* pipeline;
-    GstElement* sink;
-    PlaybackObservations observations;
-    MediaInfo expectedMedia;
-    unsigned int allowedDecoderDrops;
-    /** Audio sink buffers and their PTS, used by the audio duration check. */
-    ScenarioTimeline audioTimeline;
+struct RunContext_t {
+    GMainLoop *loop = nullptr;
+    GstElement *pipeline = nullptr;
+    GstElement *sink = nullptr;
+    PlaybackObservations_t observations;  // Playback observations
+    MediaInfo_t expectedMedia;  // Expected media information
+    unsigned int uiAllowedDecoderDrops = 0;  // Allowed decoder drops
+    /** Audio sink buffers and their PTS, used by the audio duration
+     * check. */
+    ScenarioTimeline_t audioTimeline;  // Timeline of audio events
 };
 
-void poll_decoder_dimensions(RunContext* context)
+
+/**
+ * @brief Records the decoder output dimensions check on Amlogic builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_decoder_dimensions(RunContext_t *context)
 {
 #ifdef L4_AMLOGIC_PLATFORM
-    if (!context->expectedMedia.hasVideo || !context->observations.pipelineReachedPlaying) {
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
         return;
-    }
-    const auto check = validateAmlogicFrameDimensions(context->expectedMedia.width,
-                                                     context->expectedMedia.height);
-    auto& observations = context->observations;
-    if (!observations.decoderDimensionsObserved || observations.decoderDimensions.passed) {
-        if (check.available || !observations.decoderDimensionsObserved) {
-            observations.decoderDimensions = {check.passed, check.detail};
-        }
-    }
-    observations.decoderDimensionsObserved = observations.decoderDimensionsObserved || check.available;
+    } // end if
+    const auto check = validateAmlogicFrameDimensions(
+        context->expectedMedia.width, context->expectedMedia.height);
+    auto &observations = context->observations;
+    if (observations.bDecoderDimensionsObserved == false ||
+        observations.decoderDimensions.bPassed == true) {
+        if (check.bAvailable == true ||
+            observations.bDecoderDimensionsObserved == false) {
+            observations.decoderDimensions = {check.bPassed,
+                                              check.detail};
+        } // end if
+    } // end if
+    observations.bDecoderDimensionsObserved =
+        observations.bDecoderDimensionsObserved || check.bAvailable;
 #else
     (void)context;
 #endif
-}
+} // end poll_decoder_dimensions
 
-void poll_decoder_drop_count(RunContext* context)
+
+/**
+ * @brief Records the decoder dropped-frame check on Amlogic builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_decoder_drop_count(RunContext_t *context)
 {
 #ifdef L4_AMLOGIC_PLATFORM
-    if (!context->expectedMedia.hasVideo || !context->observations.pipelineReachedPlaying) {
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
         return;
-    }
-    const auto check = validateAmlogicDropCount(context->allowedDecoderDrops);
-    auto& observations = context->observations;
-    if (!observations.decoderDropCountObserved || observations.decoderDropCount.passed) {
-        if (check.available || !observations.decoderDropCountObserved) {
-            observations.decoderDropCount = {check.passed, check.detail};
-        }
-    }
-    observations.decoderDropCountObserved = observations.decoderDropCountObserved || check.available;
+    } // end if
+    const auto check =
+        validateAmlogicDropCount(context->uiAllowedDecoderDrops);
+    auto &observations = context->observations;
+    if (observations.bDecoderDropCountObserved == false ||
+        observations.decoderDropCount.bPassed == true) {
+        if (check.bAvailable == true ||
+            observations.bDecoderDropCountObserved == false) {
+            observations.decoderDropCount = {check.bPassed,
+                                             check.detail};
+        } // end if
+    } // end if
+    observations.bDecoderDropCountObserved =
+        observations.bDecoderDropCountObserved || check.bAvailable;
 #else
     (void)context;
 #endif
-}
+} // end poll_decoder_drop_count
 
-void poll_decoder_error_counts(RunContext* context)
+
+/**
+ * @brief Records the decoder error count checks on Amlogic builds. Does
+ *        nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_decoder_error_counts(RunContext_t *context)
 {
 #ifdef L4_AMLOGIC_PLATFORM
-    if (!context->expectedMedia.hasVideo || !context->observations.pipelineReachedPlaying) {
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
         return;
-    }
-    auto retainCheck = [](const AmlogicErrorCountCheck& check, bool& observed,
-                          NormalPlaybackCheck& result) {
-        if ((!observed || result.passed) && (check.available || !observed)) {
-            result = {check.passed, check.detail};
-        }
-        observed = observed || check.available;
+    } // end if
+    auto retainCheck = [](const AmlogicErrorCountCheck_t &check,
+                          bool &observed,
+                          NormalPlaybackCheck_t &result) {
+        if ((observed == false || result.bPassed == true) &&
+            (check.bAvailable == true || observed == false)) {
+            result = {check.bPassed, check.detail};
+        } // end if
+        observed = observed || check.bAvailable;
     };
-    auto& observations = context->observations;
-    retainCheck(validateAmlogicFrameErrorCount(), observations.decoderFrameErrorCountObserved,
+    auto &observations = context->observations;
+    retainCheck(validateAmlogicFrameErrorCount(),
+                observations.bDecoderFrameErrorCountObserved,
                 observations.decoderFrameErrorCount);
-    retainCheck(validateAmlogicHardwareErrorCount(), observations.decoderHardwareErrorCountObserved,
+    retainCheck(validateAmlogicHardwareErrorCount(),
+                observations.bDecoderHwErrorCountSeen,
                 observations.decoderHardwareErrorCount);
 #else
     (void)context;
 #endif
-}
+} // end poll_decoder_error_counts
 
 } // namespace
 
 namespace {
 
-/** Adds one entry to the sink timeline. The streaming thread and the GstValidate thread both call this. */
-void push_sink_entry(ScenarioTimeline& timeline, const SinkTimelineEntry& entry)
+/**
+ * @brief Appends one sink event to the timeline.
+ *
+ * @param timeline Sink timeline to update.
+ * @param entry Entry to process.
+ */
+void push_sink_entry(ScenarioTimeline_t &timeline,
+                     const SinkTimelineEntry_t &entry)
 {
     std::lock_guard<std::mutex> lock(timeline.sinkMutex);
     timeline.sink.push_back(entry);
-}
+} // end push_sink_entry
 
-/** Records one buffer passing the video sink pad, with its PTS. */
-void record_sink_buffer(ScenarioTimeline& timeline, GstBuffer* buffer)
+
+/**
+ * @brief Records a buffer seen at the sink in the timeline.
+ *
+ * @param timeline Sink timeline to update.
+ * @param buffer Buffer seen at the sink.
+ */
+void record_sink_buffer(ScenarioTimeline_t &timeline, GstBuffer *buffer)
 {
-    SinkTimelineEntry entry;
-    entry.kind = SinkTimelineEntry::Kind::Buffer;
+    SinkTimelineEntry_t entry;  // Timeline entry being built
+    entry.kind = SinkTimelineEntry_t::Kind_t::Buffer;
     entry.wallUs = g_get_monotonic_time();
-    const GstClockTime pts = buffer ? GST_BUFFER_PTS(buffer) : GST_CLOCK_TIME_NONE;
-    entry.timeS = GST_CLOCK_TIME_IS_VALID(pts) ? static_cast<double>(pts) / GST_SECOND : -1.0;
+    const GstClockTime pts =
+        buffer ? GST_BUFFER_PTS(buffer) : GST_CLOCK_TIME_NONE;
+    entry.timeS = GST_CLOCK_TIME_IS_VALID(pts)
+                      ? static_cast<double>(pts) / GST_SECOND
+                      : -1.0;
     push_sink_entry(timeline, entry);
-}
+} // end record_sink_buffer
 
-/** First and last buffer PTS in seconds (-1 when none), and the buffer count, of a timeline. */
-void buffer_pts_span(ScenarioTimeline& timeline, double& first, double& last, std::uint64_t& count)
+
+/**
+ * @brief Reports the first and last PTS and the buffer count from the
+ *        timeline.
+ *
+ * @param timeline Sink timeline to update.
+ * @param first Receives the first PTS in seconds.
+ * @param last Receives the last PTS in seconds.
+ * @param count Number of events or buffers.
+ */
+void buffer_pts_span(ScenarioTimeline_t &timeline, double &first,
+                     double &last, std::uint64_t &count)
 {
     std::lock_guard<std::mutex> lock(timeline.sinkMutex);
     first = -1.0;
     last = -1.0;
     count = 0;
-    for (const SinkTimelineEntry& entry : timeline.sink) {
-        if (entry.kind != SinkTimelineEntry::Kind::Buffer) {
+    for (const SinkTimelineEntry_t &entry : timeline.sink) {
+        if (entry.kind != SinkTimelineEntry_t::Kind_t::Buffer) {
             continue;
-        }
+        } // end if
         ++count;
         if (entry.timeS < 0.0) {
             continue;
-        }
+        } // end if
         if (first < 0.0) {
             first = entry.timeS;
-        }
+        } // end if
         last = entry.timeS;
-    }
-}
+    } // end for
+} // end buffer_pts_span
 
-/** Records the audio sink's caps, events and buffers. Scenario checks read them for audio-only media. */
-GstPadProbeReturn inspect_audio_sink_pad(GstPad*, GstPadProbeInfo* info, gpointer data)
+
+/**
+ * @brief Probe callback that inspects audio sink pad caps and buffers.
+ *
+ * @param info Probe information for the buffer or event.
+ * @param data User data passed by GLib.
+ * @return Probe return value.
+ */
+GstPadProbeReturn
+inspect_audio_sink_pad(GstPad *, GstPadProbeInfo *info, gpointer data)
 {
-    auto* context = static_cast<RunContext*>(data);
-    if ((GST_PAD_PROBE_INFO_TYPE(info) & (GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM | GST_PAD_PROBE_TYPE_EVENT_FLUSH)) != 0) {
-        GstEvent* event = GST_PAD_PROBE_INFO_EVENT(info);
-        if (GST_EVENT_TYPE(event) == GST_EVENT_CAPS && !context->observations.audioCapsSeen) {
-            GstCaps* caps = nullptr;
-            gst_event_parse_caps(event, &caps);
-            if (caps && !gst_caps_is_empty(caps)) {
-                gchar* capsString = gst_caps_to_string(caps);
-                context->observations.audioNegotiatedCaps = capsString ? capsString : "";
-                g_free(capsString);
-                const GstStructure* structure = gst_caps_get_structure(caps, 0);
-                context->observations.audioCapsRaw = gst_structure_has_name(structure, "audio/x-raw");
-                gst_structure_get_int(structure, "rate", &context->observations.audioCapsRate);
-                context->observations.audioCapsSeen = true;
-                UT_LOG("DEBUG probe: audio caps negotiated: %s", context->observations.audioNegotiatedCaps.c_str());
-            }
-        }
-    } else if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
-        record_sink_buffer(context->audioTimeline, GST_PAD_PROBE_INFO_BUFFER(info));
-    }
+    auto *context = static_cast<RunContext_t *>(data);
+    if ((GST_PAD_PROBE_INFO_TYPE(info) &
+         (GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
+          GST_PAD_PROBE_TYPE_EVENT_FLUSH)) != 0) {
+        GstEvent *pEvent = GST_PAD_PROBE_INFO_EVENT(info);
+        if (GST_EVENT_TYPE(pEvent) == GST_EVENT_CAPS &&
+            context->observations.bAudioCapsSeen == false) {
+            GstCaps *caps = nullptr;
+            gst_event_parse_caps(pEvent, &caps);
+            if (caps != nullptr && gst_caps_is_empty(caps) == FALSE) {
+                gchar *pCapsString = gst_caps_to_string(caps);
+                context->observations.audioNegotiatedCaps =
+                    pCapsString ? pCapsString : "";
+                g_free(pCapsString);
+                const GstStructure *structure =
+                    gst_caps_get_structure(caps, 0);
+                context->observations.bAudioCapsRaw =
+                    gst_structure_has_name(structure, "audio/x-raw");
+                gst_structure_get_int(
+                    structure, "rate",
+                    &context->observations.iAudioCapsRate);
+                context->observations.bAudioCapsSeen = true;
+                UT_LOG(
+                    "DEBUG probe: audio caps negotiated: %s",
+                    context->observations.audioNegotiatedCaps.c_str());
+            } // end if
+        } // end if
+    } else if ((GST_PAD_PROBE_INFO_TYPE(info) &
+                GST_PAD_PROBE_TYPE_BUFFER) != 0) {
+        record_sink_buffer(context->audioTimeline,
+                           GST_PAD_PROBE_INFO_BUFFER(info));
+    } // end if
     return GST_PAD_PROBE_OK;
-}
+} // end inspect_audio_sink_pad
 
 } // namespace
 
-/** Records pipeline errors, EOS, PLAYING, and QOS drops for the checks, and ends the run at NULL. */
-gboolean handle_bus_message(GstBus*, GstMessage* message, gpointer data)
+
+/**
+ * @brief Bus watch callback that handles GStreamer messages for the
+ *        run.
+ *
+ * @param message GStreamer bus message.
+ * @param data User data passed by GLib.
+ * @return TRUE to keep the watch.
+ */
+gboolean handle_bus_message(GstBus *, GstMessage *message,
+                            gpointer data)
 {
-    auto* context = static_cast<RunContext*>(data);
-    PlaybackObservations& observations = context->observations;
+    auto *context = static_cast<RunContext_t *>(data);
+    PlaybackObservations_t &observations = context->observations;
 
     switch (GST_MESSAGE_TYPE(message)) {
     case GST_MESSAGE_ERROR: {
-        GError* error = nullptr;
-        gchar* debug = nullptr;
+        GError *error = nullptr;
+        gchar *debug = nullptr;
         gst_message_parse_error(message, &error, &debug);
-        UT_LOG_ERROR("Pipeline error: %s", error ? error->message : "unknown");
+        UT_LOG_ERROR("Pipeline error: %s",
+                     error ? error->message : "unknown");
         g_clear_error(&error);
         g_free(debug);
-        observations.failed = true;
+        observations.bFailed = true;
         g_main_loop_quit(context->loop);
         break;
     }
@@ -255,17 +372,22 @@ gboolean handle_bus_message(GstBus*, GstMessage* message, gpointer data)
         poll_decoder_dimensions(context);
         poll_decoder_drop_count(context);
         poll_decoder_error_counts(context);
-        observations.reachedEos = true;
+        observations.bReachedEos = true;
         g_main_loop_quit(context->loop);
         break;
     case GST_MESSAGE_QOS: {
         guint64 dropped = 0;
-        gst_message_parse_qos_stats(message, nullptr, nullptr, &dropped);
-        UT_LOG("DEBUG bus: QOS message, dropped=%llu", static_cast<unsigned long long>(dropped));
+        gst_message_parse_qos_stats(message, nullptr, nullptr,
+                                    &dropped);
+        UT_LOG("DEBUG bus: QOS message, dropped=%llu",
+               static_cast<unsigned long long>(dropped));
         if (dropped > observations.qosDroppedFrames) {
             observations.qosDroppedFrames = dropped;
-            observations.qosDroppedSource = GST_MESSAGE_SRC(message) ? GST_OBJECT_NAME(GST_MESSAGE_SRC(message)) : "unknown";
-        }
+            observations.qosDroppedSource =
+                GST_MESSAGE_SRC(message)
+                    ? GST_OBJECT_NAME(GST_MESSAGE_SRC(message))
+                    : "unknown";
+        } // end if
         break;
     }
     case GST_MESSAGE_REQUEST_STATE: {
@@ -277,7 +399,7 @@ gboolean handle_bus_message(GstBus*, GstMessage* message, gpointer data)
         gst_element_set_state(context->pipeline, requested_state);
         if (requested_state == GST_STATE_NULL) {
             g_main_loop_quit(context->loop);
-        }
+        } // end if
         break;
     }
     case GST_MESSAGE_STATE_CHANGED:
@@ -285,202 +407,316 @@ gboolean handle_bus_message(GstBus*, GstMessage* message, gpointer data)
             GstState old_state;
             GstState new_state;
             GstState pending;
-            gst_message_parse_state_changed(message, &old_state, &new_state, &pending);
-            if (observations.recordStateChanges && old_state != new_state) {
-                observations.pipelineStateChanges.emplace_back(old_state, new_state);
-            }
+            gst_message_parse_state_changed(message, &old_state,
+                                            &new_state, &pending);
+            if (observations.bRecordStateChanges == true &&
+                old_state != new_state) {
+                observations.pipelineStateChanges.emplace_back(
+                    old_state, new_state);
+            } // end if
             if (new_state == GST_STATE_PLAYING) {
                 UT_LOG("DEBUG bus: pipeline state -> PLAYING");
-                observations.pipelineReachedPlaying = true;
-            }
+                observations.bPipelineReachedPlaying = true;
+            } // end if
             if (new_state == GST_STATE_NULL) {
                 g_main_loop_quit(context->loop);
-            }
-        } else if (context->sink && GST_MESSAGE_SRC(message) == GST_OBJECT(context->sink)) {
+            } // end if
+        } else if (context->sink != nullptr &&
+                   GST_MESSAGE_SRC(message) ==
+                       GST_OBJECT(context->sink)) {
             GstState old_state;
             GstState new_state;
             GstState pending;
-            gst_message_parse_state_changed(message, &old_state, &new_state, &pending);
-            UT_LOG("DEBUG bus: video sink state -> %s", gst_element_state_get_name(new_state));
+            gst_message_parse_state_changed(message, &old_state,
+                                            &new_state, &pending);
+            UT_LOG("DEBUG bus: video sink state -> %s",
+                   gst_element_state_get_name(new_state));
             observations.sinkStateHistory.push_back(new_state);
-        }
+        } // end if
         break;
     default:
+        /* no action */
         break;
-    }
+    } // end switch
     return G_SOURCE_CONTINUE;
-}
+} // end handle_bus_message
 
-/** Ends the run when the scenario has not finished within the time limit. */
+
+/**
+ * @brief Timeout callback that ends the run when the watchdog expires.
+ *
+ * @param data User data passed by GLib.
+ * @return TRUE to keep the timeout.
+ */
 gboolean handle_watchdog(gpointer data)
 {
-    auto* context = static_cast<RunContext*>(data);
+    auto *context = static_cast<RunContext_t *>(data);
     UT_LOG("DEBUG hook: handle_watchdog invoked");
     UT_LOG_ERROR("Scenario did not finish within its time limit");
-    context->observations.failed = true;
+    context->observations.bFailed = true;
     g_main_loop_quit(context->loop);
     return G_SOURCE_REMOVE;
-}
+} // end handle_watchdog
 
-/** Records the caps negotiated at the video sink pad and counts the buffers passing it. */
-GstPadProbeReturn inspect_sink_pad(GstPad*, GstPadProbeInfo* info, gpointer data)
+
+/**
+ * @brief Probe callback that inspects video sink pad caps and buffers.
+ *
+ * @param info Probe information for the buffer or event.
+ * @param data User data passed by GLib.
+ * @return Probe return value.
+ */
+GstPadProbeReturn inspect_sink_pad(GstPad *, GstPadProbeInfo *info,
+                                   gpointer data)
 {
-    PlaybackObservations& observations = static_cast<RunContext*>(data)->observations;
-    if ((GST_PAD_PROBE_INFO_TYPE(info) & (GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM | GST_PAD_PROBE_TYPE_EVENT_FLUSH)) != 0) {
-        GstEvent* event = GST_PAD_PROBE_INFO_EVENT(info);
-        if (GST_EVENT_TYPE(event) == GST_EVENT_CAPS && !observations.capsSeen) {
-            GstCaps* caps = nullptr;
-            gst_event_parse_caps(event, &caps);
-            if (caps && !gst_caps_is_empty(caps)) {
-                gchar* capsString = gst_caps_to_string(caps);
-                observations.negotiatedCaps = capsString ? capsString : "";
-                g_free(capsString);
-                const GstStructure* structure = gst_caps_get_structure(caps, 0);
-                gst_structure_get_int(structure, "width", &observations.capsWidth);
-                gst_structure_get_int(structure, "height", &observations.capsHeight);
+    PlaybackObservations_t &observations =
+        static_cast<RunContext_t *>(data)->observations;
+    if ((GST_PAD_PROBE_INFO_TYPE(info) &
+         (GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
+          GST_PAD_PROBE_TYPE_EVENT_FLUSH)) != 0) {
+        GstEvent *pEvent = GST_PAD_PROBE_INFO_EVENT(info);
+        if (GST_EVENT_TYPE(pEvent) == GST_EVENT_CAPS &&
+            observations.bCapsSeen == false) {
+            GstCaps *caps = nullptr;
+            gst_event_parse_caps(pEvent, &caps);
+            if (caps != nullptr && gst_caps_is_empty(caps) == FALSE) {
+                gchar *pCapsString = gst_caps_to_string(caps);
+                observations.negotiatedCaps =
+                    pCapsString ? pCapsString : "";
+                g_free(pCapsString);
+                const GstStructure *structure =
+                    gst_caps_get_structure(caps, 0);
+                gst_structure_get_int(structure, "width",
+                                      &observations.iCapsWidth);
+                gst_structure_get_int(structure, "height",
+                                      &observations.iCapsHeight);
                 gint numerator = 0;
                 gint denominator = 1;
-                if (gst_structure_get_fraction(structure, "framerate", &numerator, &denominator)) {
-                    observations.capsFrameRateNumerator = numerator;
-                    observations.capsFrameRateDenominator = denominator;
-                }
-                observations.capsSeen = true;
-                UT_LOG("DEBUG probe: caps negotiated: %s", observations.negotiatedCaps.c_str());
-            }
-        }
+                if (gst_structure_get_fraction(structure, "framerate",
+                                               &numerator,
+                                               &denominator) == TRUE) {
+                    observations.iCapsFrameRateNumerator = numerator;
+                    observations.iCapsFrameRateDenominator =
+                        denominator;
+                } // end if
+                observations.bCapsSeen = true;
+                UT_LOG("DEBUG probe: caps negotiated: %s",
+                       observations.negotiatedCaps.c_str());
+            } // end if
+        } // end if
         return GST_PAD_PROBE_OK;
-    }
-    if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) != 0) {
+    } // end if
+    if ((GST_PAD_PROBE_INFO_TYPE(info) & GST_PAD_PROBE_TYPE_BUFFER) !=
+        0) {
         if (++observations.playbackBuffers == 1) {
             UT_LOG("DEBUG probe: first buffer at video sink pad");
-        }
-    }
+        } // end if
+    } // end if
     return GST_PAD_PROBE_OK;
-}
+} // end inspect_sink_pad
 
-/** Flags the first rendered frame from the sink's first-video-frame-callback signal. */
-void on_first_video_frame(GstElement*, guint, gpointer, gpointer data)
+
+/**
+ * @brief Signal handler that records the first video frame.
+ *
+ * @param data User data passed by GLib.
+ */
+void on_first_video_frame(GstElement *, guint, gpointer, gpointer data)
 {
     UT_LOG("DEBUG signal: first-video-frame-callback invoked");
-    static_cast<RunContext*>(data)->observations.firstFrameSeen = true;
-}
+    static_cast<RunContext_t *>(data)->observations.bFirstFrameSeen =
+        true;
+} // end on_first_video_frame
 
-/** Records a PTS error from the sink's pts-error-callback signal. */
-void on_pts_error(GstElement*, guint errorCode, gpointer, gpointer data)
+
+/**
+ * @brief Signal handler that records a PTS error from the sink.
+ *
+ * @param errorCode Error code reported by the sink.
+ * @param data User data passed by GLib.
+ */
+void on_pts_error(GstElement *, guint errorCode, gpointer,
+                  gpointer data)
 {
-    PlaybackObservations& observations = static_cast<RunContext*>(data)->observations;
-    UT_LOG("DEBUG signal: pts-error-callback invoked, code=%u", errorCode);
-    observations.sinkPtsErrorDetected = true;
-    observations.sinkPtsErrorCode = errorCode;
-}
+    PlaybackObservations_t &observations =
+        static_cast<RunContext_t *>(data)->observations;
+    UT_LOG("DEBUG signal: pts-error-callback invoked, code=%u",
+           errorCode);
+    observations.bSinkPtsErrorDetected = true;
+    observations.uiSinkPtsErrorCode = errorCode;
+} // end on_pts_error
 
-/** Records a decode error from the sink's decode-error-callback signal. */
-void on_decode_error(GstElement*, guint errorCode, gpointer, gpointer data)
+
+/**
+ * @brief Signal handler that records a decode error from the sink.
+ *
+ * @param errorCode Error code reported by the sink.
+ * @param data User data passed by GLib.
+ */
+void on_decode_error(GstElement *, guint errorCode, gpointer,
+                     gpointer data)
 {
-    PlaybackObservations& observations = static_cast<RunContext*>(data)->observations;
-    UT_LOG("DEBUG signal: decode-error-callback invoked, code=%u", errorCode);
-    observations.sinkDecodeErrorDetected = true;
-    observations.sinkDecodeErrorCode = errorCode;
-}
+    PlaybackObservations_t &observations =
+        static_cast<RunContext_t *>(data)->observations;
+    UT_LOG("DEBUG signal: decode-error-callback invoked, code=%u",
+           errorCode);
+    observations.bSinkDecodeErrorDetected = true;
+    observations.uiSinkDecodeErrorCode = errorCode;
+} // end on_decode_error
 
-/** Counts underflows from the sink's buffer-underflow-callback signal. */
-void on_buffer_underflow(GstElement*, guint, gpointer, gpointer data)
+
+/**
+ * @brief Signal handler that records a buffer underflow from the sink.
+ *
+ * @param data User data passed by GLib.
+ */
+void on_buffer_underflow(GstElement *, guint, gpointer, gpointer data)
 {
     UT_LOG("DEBUG signal: buffer-underflow-callback invoked");
-    ++static_cast<RunContext*>(data)->observations.sinkBufferUnderflowCount;
-}
+    ++static_cast<RunContext_t *>(data)
+          ->observations.sinkBufferUnderflowCount;
+} // end on_buffer_underflow
 
 namespace {
 
-/** Reads one unsigned field of a stats structure, stored as uint64 or uint. */
-std::uint64_t structure_u64(const GstStructure* structure, const char* field)
+/**
+ * @brief Reads a 64-bit unsigned field from a GStreamer structure.
+ *
+ * @param structure GStreamer structure to read.
+ * @param field Field name to read.
+ * @return Field value, or 0 when the field is absent.
+ */
+std::uint64_t structure_u64(const GstStructure *structure,
+                            const char *field)
 {
     guint64 value64 = 0;
-    if (gst_structure_get_uint64(structure, field, &value64)) {
+    if (gst_structure_get_uint64(structure, field, &value64) == TRUE) {
         return value64;
-    }
+    } // end if
     guint value32 = 0;
-    if (gst_structure_get_uint(structure, field, &value32)) {
+    if (gst_structure_get_uint(structure, field, &value32) == TRUE) {
         return value32;
-    }
+    } // end if
     return 0;
-}
+} // end structure_u64
 
-/** Counts critical GstValidate reports currently retained by the runner. */
-std::uint64_t critical_report_count(GstValidateRunner* runner)
+
+/**
+ * @brief Counts the critical GstValidate reports for the run.
+ *
+ * @param runner GstValidate runner.
+ * @return Number of critical reports.
+ */
+std::uint64_t critical_report_count(GstValidateRunner *runner)
 {
-    GList* reports = gst_validate_runner_get_reports(runner);
-    std::uint64_t count = 0;
-    for (GList* item = reports; item; item = item->next) {
-        const auto* report = static_cast<GstValidateReport*>(item->data);
-        if (report && report->level == GST_VALIDATE_REPORT_LEVEL_CRITICAL) {
+    GList *pReports = gst_validate_runner_get_reports(runner);
+    std::uint64_t count = 0;  // Number of critical reports
+    for (GList *item = pReports; item; item = item->next) {
+        const auto *report =
+            static_cast<GstValidateReport *>(item->data);
+        if (report != nullptr &&
+            report->level == GST_VALIDATE_REPORT_LEVEL_CRITICAL) {
             ++count;
-        }
-    }
-    g_list_free_full(reports, [](gpointer report) {
-        gst_validate_report_unref(static_cast<GstValidateReport*>(report));
+        } // end if
+    } // end for
+    g_list_free_full(pReports, [](gpointer report) {
+        gst_validate_report_unref(
+            static_cast<GstValidateReport *>(report));
     });
     return count;
-}
+} // end critical_report_count
 
-/** Reads the sink's stats property when the sink exposes one. */
-void poll_sink_stats(RunContext* context)
+
+/**
+ * @brief Reads sink statistics into the run observations.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_sink_stats(RunContext_t *context)
 {
-    GstElement* sink = context->sink;
-    if (!sink || !g_object_class_find_property(G_OBJECT_GET_CLASS(sink), "stats")) {
+    GstElement *sink = context->sink;
+    if (sink == nullptr ||
+        g_object_class_find_property(G_OBJECT_GET_CLASS(sink),
+                                     "stats") == nullptr) {
         return;
-    }
-    GstStructure* stats = nullptr;
-    g_object_get(sink, "stats", &stats, nullptr);
-    if (!stats) {
+    } // end if
+    GstStructure *pStats = nullptr;
+    g_object_get(sink, "stats", &pStats, nullptr);
+    if (pStats == nullptr) {
         return;
-    }
-    context->observations.sinkStatsAvailable = true;
-    context->observations.sinkStatsDroppedFrames = structure_u64(stats, "dropped");
-    context->observations.sinkStatsRenderedFrames = structure_u64(stats, "rendered");
-    gst_structure_free(stats);
-}
+    } // end if
+    context->observations.bSinkStatsAvailable = true;
+    context->observations.sinkStatsDroppedFrames =
+        structure_u64(pStats, "dropped");
+    context->observations.sinkStatsRenderedFrames =
+        structure_u64(pStats, "rendered");
+    gst_structure_free(pStats);
+} // end poll_sink_stats
 
 } // namespace
 
-/** Samples the sink's stats property while the scenario runs. */
+
+/**
+ * @brief Timeout callback that samples sink statistics periodically.
+ *
+ * @param data User data passed by GLib.
+ * @return TRUE to keep sampling.
+ */
 gboolean sample_sink_stats(gpointer data)
 {
-    poll_sink_stats(static_cast<RunContext*>(data));
-    poll_decoder_dimensions(static_cast<RunContext*>(data));
-    poll_decoder_drop_count(static_cast<RunContext*>(data));
-    poll_decoder_error_counts(static_cast<RunContext*>(data));
+    poll_sink_stats(static_cast<RunContext_t *>(data));
+    poll_decoder_dimensions(static_cast<RunContext_t *>(data));
+    poll_decoder_drop_count(static_cast<RunContext_t *>(data));
+    poll_decoder_error_counts(static_cast<RunContext_t *>(data));
     return G_SOURCE_CONTINUE;
-}
+} // end sample_sink_stats
 
 namespace {
 
-/** Returns a new reference to the video sink set on playbin, or null when the pipeline has none. */
-GstObjectPtr<GstElement> videoSinkOf(GstElement* pipeline)
+/**
+ * @brief Returns the video sink of a playbin pipeline.
+ *
+ * @param pipeline Pipeline element.
+ * @return Owned reference to the sink, or nullptr.
+ */
+GstObjectPtr_t<GstElement> videoSinkOf(GstElement *pipeline)
 {
-    GstElement* videoSink = nullptr;
-    if (g_object_class_find_property(G_OBJECT_GET_CLASS(pipeline), "video-sink")) {
+    GstElement *videoSink = nullptr;
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(pipeline),
+                                     "video-sink") != nullptr) {
         g_object_get(pipeline, "video-sink", &videoSink, nullptr);
-    }
-    return GstObjectPtr<GstElement>(videoSink);
-}
+    } // end if
+    return GstObjectPtr_t<GstElement>(videoSink);
+} // end videoSinkOf
 
-/** Returns a new reference to the first audio sink in the pipeline, or null when there is none. */
-GstObjectPtr<GstElement> audioSinkOf(GstElement* pipeline)
+
+/**
+ * @brief Returns the audio sink of a playbin pipeline.
+ *
+ * @param pipeline Pipeline element.
+ * @return Owned reference to the sink, or nullptr.
+ */
+GstObjectPtr_t<GstElement> audioSinkOf(GstElement *pipeline)
 {
-    GstElement* found = nullptr;
-    GstIterator* iterator = gst_bin_iterate_recurse(GST_BIN(pipeline));
+    GstElement *pFound = nullptr;
+    GstIterator *iterator = gst_bin_iterate_recurse(GST_BIN(pipeline));
     GValue item = G_VALUE_INIT;
-    bool done = false;
-    while (!done && !found) {
+    bool done = false;  // True when the loop should stop
+    while (done == false && pFound == nullptr) {
         switch (gst_iterator_next(iterator, &item)) {
         case GST_ITERATOR_OK: {
-            GstElement* element = GST_ELEMENT(g_value_get_object(&item));
-            GstElementFactory* factory = gst_element_get_factory(element);
-            const gchar* klass = factory ? gst_element_factory_get_metadata(factory, GST_ELEMENT_METADATA_KLASS) : nullptr;
-            if (klass && strstr(klass, "Sink") && strstr(klass, "Audio")) {
-                found = GST_ELEMENT(gst_object_ref(element));
-            }
+            GstElement *element =
+                GST_ELEMENT(g_value_get_object(&item));
+            GstElementFactory *pFactory =
+                gst_element_get_factory(element);
+            const gchar *klass =
+                pFactory ? gst_element_factory_get_metadata(
+                               pFactory, GST_ELEMENT_METADATA_KLASS)
+                         : nullptr;
+            if (klass != nullptr && strstr(klass, "Sink") != nullptr &&
+                strstr(klass, "Audio") != nullptr) {
+                pFound = GST_ELEMENT(gst_object_ref(element));
+            } // end if
             g_value_reset(&item);
             break;
         }
@@ -490,151 +726,214 @@ GstObjectPtr<GstElement> audioSinkOf(GstElement* pipeline)
         default:
             done = true;
             break;
-        }
-    }
+        } // end switch
+    } // end while
     g_value_unset(&item);
     gst_iterator_free(iterator);
-    return GstObjectPtr<GstElement>(found);
-}
+    return GstObjectPtr_t<GstElement>(pFound);
+} // end audioSinkOf
 
-/** Writes one check line to the log. */
-void log_check(const std::string& label, const char* name, const NormalPlaybackCheck& check)
+
+/**
+ * @brief Logs one check result with its label and detail.
+ *
+ * @param label Label used in messages.
+ * @param name Name to look up.
+ * @param check Check result to inspect.
+ */
+void log_check(const std::string &label, const char *name,
+               const NormalPlaybackCheck_t &check)
 {
-    if (check.skipped) {
-        UT_LOG("%s %s SKIPPED: %s", label.c_str(), name, check.detail.c_str());
-    } else if (check.passed) {
-        UT_LOG("%s %s ok: %s", label.c_str(), name, check.detail.c_str());
+    if (check.bSkipped == true) {
+        UT_LOG("%s %s SKIPPED: %s", label.c_str(), name,
+               check.detail.c_str());
+    } else if (check.bPassed == true) {
+        UT_LOG("%s %s ok: %s", label.c_str(), name,
+               check.detail.c_str());
     } else {
-        UT_LOG_ERROR("%s %s failed: %s", label.c_str(), name, check.detail.c_str());
-    }
-}
+        UT_LOG_ERROR("%s %s failed: %s", label.c_str(), name,
+                     check.detail.c_str());
+    } // end if
+} // end log_check
 
 } // namespace
 
-bool runScenarioFile(const L4Configuration& configuration,
-                     const std::string& suite,
-                     const std::string& scenarioPath,
-                     const std::string& mediaPath,
-                     uint32_t timeoutS,
+
+/**
+ * @brief Plays one scenario file and checks the playback result.
+ *
+ * @param configuration Test configuration for the run.
+ * @param suite UT Core suite name.
+ * @param scenarioPath Scenario file path.
+ * @param mediaPath Media file path.
+ * @param timeoutS Timeout in seconds.
+ * @param expectedVideoFrames Expected number of video frames.
+ * @param expectedDurationS Expected playback duration in seconds.
+ * @return True when the scenario passes.
+ */
+bool runScenarioFile(const L4Configuration_t &configuration,
+                     const std::string &suite,
+                     const std::string &scenarioPath,
+                     const std::string &mediaPath, uint32_t timeoutS,
                      uint32_t expectedVideoFrames,
                      uint32_t expectedDurationS)
 {
-    GstValidateRunner* runner = ensureGstValidateInitialized();
-    if (!runner) {
+    GstValidateRunner *runner = ensureGstValidateInitialized();
+    if (runner == nullptr) {
         UT_LOG_ERROR("Could not create GStreamer Validate runner.");
         return false;
-    }
+    } // end if
 
-    const std::string absoluteMedia = fs::absolute(mediaPath).lexically_normal().string();
-    const std::string label = fs::path(absoluteMedia).filename().string();
+    const std::string absoluteMedia =
+        fs::absolute(mediaPath).lexically_normal().string();
+    const std::string label =
+        fs::path(absoluteMedia).filename().string();
 
-    MediaInfo mediaInfo;
+    MediaInfo_t mediaInfo;  // Media information for this run
     try {
-        mediaInfo = MediaStreamDetector::detect(absoluteMedia);
-    } catch (const std::exception& error) {
+        mediaInfo = MediaStreamDetector_t::detect(absoluteMedia);
+    } catch (const std::exception &error) {
         UT_LOG_ERROR("%s: %s", label.c_str(), error.what());
         return false;
     }
 
-    GError* parse_error = nullptr;
-    GstObjectPtr<GstElement> pipeline;
+    GError *pParse_error = nullptr;
+    GstObjectPtr_t<GstElement> pipeline;
     try {
-        PipelineManagementLayer pipelineManagementLayer;
-        pipeline.reset(pipelineManagementLayer.createScenarioGstPipeline(configuration, absoluteMedia, mediaInfo, &parse_error));
-    } catch (const std::exception& error) {
-        UT_LOG_ERROR("Could not create scenario pipeline: %s", error.what());
-        g_clear_error(&parse_error);
+        // Pipeline management layer in use
+        PipelineManagementLayer_t pipelineManagementLayer;
+        pipeline.reset(
+            pipelineManagementLayer.createScenarioGstPipeline(
+                configuration, absoluteMedia, mediaInfo,
+                &pParse_error));
+    } catch (const std::exception &error) {
+        UT_LOG_ERROR("Could not create scenario pipeline: %s",
+                     error.what());
+        g_clear_error(&pParse_error);
         return false;
     }
-    if (!pipeline) {
-        UT_LOG_ERROR("Could not create pipeline: %s", parse_error ? parse_error->message : "unknown");
-        g_clear_error(&parse_error);
+    if (pipeline == nullptr) {
+        UT_LOG_ERROR("Could not create pipeline: %s",
+                     pParse_error ? pParse_error->message : "unknown");
+        g_clear_error(&pParse_error);
         return false;
-    }
-    g_clear_error(&parse_error);
+    } // end if
+    g_clear_error(&pParse_error);
 
-    GstObjectPtr<GstElement> sink(videoSinkOf(pipeline.get()));
-    if (mediaInfo.hasVideo && sink && !configuration.videoSink.empty()) {
+    GstObjectPtr_t<GstElement> sink(videoSinkOf(pipeline.get()));
+    if (mediaInfo.bHasVideo == true && sink != nullptr &&
+        configuration.videoSink.empty() == false) {
         try {
             verifySinkSupportsCodec(configuration.videoSink, mediaInfo);
-        } catch (const std::exception& error) {
+        } catch (const std::exception &error) {
             UT_LOG_ERROR("%s: %s", label.c_str(), error.what());
             return false;
         }
-    }
+    } // end if
 
-    GstObjectPtr<GstValidateMonitor> monitor(
-        gst_validate_monitor_factory_create(GST_OBJECT(pipeline.get()), runner, nullptr));
-    if (!monitor) {
+    GstObjectPtr_t<GstValidateMonitor> monitor(
+        gst_validate_monitor_factory_create(GST_OBJECT(pipeline.get()),
+                                            runner, nullptr));
+    if (monitor == nullptr) {
         UT_LOG_ERROR("Could not create GStreamer Validate monitor.");
         return false;
-    }
+    } // end if
 
-    GstObjectPtr<GstValidateScenario> validate_scenario(
-        gst_validate_scenario_factory_create(runner, pipeline.get(), scenarioPath.c_str()));
-    if (!validate_scenario) {
-        UT_LOG_ERROR("Could not create scenario from %s", scenarioPath.c_str());
+    GstObjectPtr_t<GstValidateScenario> validate_scenario(
+        gst_validate_scenario_factory_create(runner, pipeline.get(),
+                                             scenarioPath.c_str()));
+    if (validate_scenario == nullptr) {
+        UT_LOG_ERROR("Could not create scenario from %s",
+                     scenarioPath.c_str());
         return false;
-    }
+    } // end if
 
-    UT_LOG("Running GStreamer Validate scenario %s on %s", scenarioPath.c_str(), absoluteMedia.c_str());
+    UT_LOG("Running GStreamer Validate scenario %s on %s",
+           scenarioPath.c_str(), absoluteMedia.c_str());
 
-    const std::uint64_t criticalReportsBefore = critical_report_count(runner);
-    MainLoopPtr loop(g_main_loop_new(nullptr, FALSE));
-    RunContext context{loop.get(), pipeline.get(), sink.get(), {}, mediaInfo, configuration.allowedFrameDrops};
-    context.observations.timingChecksApply = suite == "NormalPlayback";
+    const std::uint64_t criticalReportsBefore =
+        critical_report_count(runner);
+    MainLoopPtr_t loop(g_main_loop_new(nullptr, FALSE));
+    RunContext_t context{loop.get(), pipeline.get(),
+                         sink.get(), {},
+                         mediaInfo,  configuration.uiAllowedFrameDrops};
+    context.observations.bTimingChecksApply = suite == "NormalPlayback";
     context.observations.expectedDurationS = expectedDurationS;
 
-    GstObjectPtr<GstPad> sinkPad(sink ? gst_element_get_static_pad(sink.get(), "sink") : nullptr);
-    UT_LOG("DEBUG hook: video sink pad probe %s", sinkPad ? "attached" : "not attached (no video sink)");
-    if (sinkPad) {
+    GstObjectPtr_t<GstPad> sinkPad(
+        sink ? gst_element_get_static_pad(sink.get(), "sink")
+             : nullptr);
+    UT_LOG("DEBUG hook: video sink pad probe %s",
+           sinkPad ? "attached" : "not attached (no video sink)");
+    if (sinkPad != nullptr) {
         gst_pad_add_probe(sinkPad.get(),
-                          static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
-                                                  GST_PAD_PROBE_TYPE_EVENT_FLUSH),
+                          static_cast<GstPadProbeType>(
+                              GST_PAD_PROBE_TYPE_BUFFER |
+                              GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
+                              GST_PAD_PROBE_TYPE_EVENT_FLUSH),
                           inspect_sink_pad, &context, nullptr);
-    }
+    } // end if
 
-    GstObjectPtr<GstElement> audioSink(audioSinkOf(pipeline.get()));
-    GstObjectPtr<GstPad> audioSinkPad(audioSink ? gst_element_get_static_pad(audioSink.get(), "sink") : nullptr);
-    UT_LOG("DEBUG hook: audio sink pad probe %s", audioSinkPad ? "attached" : "not attached (no audio sink)");
-    if (audioSinkPad) {
+    GstObjectPtr_t<GstElement> audioSink(audioSinkOf(pipeline.get()));
+    GstObjectPtr_t<GstPad> audioSinkPad(
+        audioSink ? gst_element_get_static_pad(audioSink.get(), "sink")
+                  : nullptr);
+    UT_LOG("DEBUG hook: audio sink pad probe %s",
+           audioSinkPad ? "attached" : "not attached (no audio sink)");
+    if (audioSinkPad != nullptr) {
         gst_pad_add_probe(audioSinkPad.get(),
-                          static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BUFFER | GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
-                                                  GST_PAD_PROBE_TYPE_EVENT_FLUSH),
+                          static_cast<GstPadProbeType>(
+                              GST_PAD_PROBE_TYPE_BUFFER |
+                              GST_PAD_PROBE_TYPE_EVENT_DOWNSTREAM |
+                              GST_PAD_PROBE_TYPE_EVENT_FLUSH),
                           inspect_audio_sink_pad, &context, nullptr);
-    }
+    } // end if
 
-    auto connectIfSupported = [](GstElement* element, const char* signalName, GCallback callback,
-                                 gpointer data) -> gulong {
-        if (!element || g_signal_lookup(signalName, G_OBJECT_TYPE(element)) == 0) {
-            UT_LOG("DEBUG hook: signal %s not connected (not supported by sink)", signalName);
+    auto connectIfSupported =
+        [](GstElement *element, const char *signalName,
+           GCallback callback, gpointer data) -> gulong {
+        if (element == nullptr ||
+            g_signal_lookup(signalName, G_OBJECT_TYPE(element)) == 0) {
+            UT_LOG("DEBUG hook: signal %s not connected (not supported "
+                   "by sink)",
+                   signalName);
             return 0;
-        }
+        } // end if
         UT_LOG("DEBUG hook: signal %s connected", signalName);
         return g_signal_connect(element, signalName, callback, data);
     };
-    connectIfSupported(sink.get(), "first-video-frame-callback", G_CALLBACK(on_first_video_frame), &context);
-    context.observations.sinkPtsErrorSignalConnected =
-        connectIfSupported(sink.get(), "pts-error-callback", G_CALLBACK(on_pts_error), &context) != 0;
-    context.observations.sinkDecodeErrorSignalConnected =
-        connectIfSupported(sink.get(), "decode-error-callback", G_CALLBACK(on_decode_error), &context) != 0;
-    context.observations.sinkBufferUnderflowSignalConnected =
-        connectIfSupported(sink.get(), "buffer-underflow-callback", G_CALLBACK(on_buffer_underflow), &context) != 0;
+    connectIfSupported(sink.get(), "first-video-frame-callback",
+                       G_CALLBACK(on_first_video_frame), &context);
+    context.observations.bSinkPtsErrorSignalConnected =
+        connectIfSupported(sink.get(), "pts-error-callback",
+                           G_CALLBACK(on_pts_error), &context) != 0;
+    context.observations.bSinkDecodeErrorSignalConnected =
+        connectIfSupported(sink.get(), "decode-error-callback",
+                           G_CALLBACK(on_decode_error), &context) != 0;
+    context.observations.bUnderflowSignalConnected =
+        connectIfSupported(sink.get(), "buffer-underflow-callback",
+                           G_CALLBACK(on_buffer_underflow),
+                           &context) != 0;
 
-    GstObjectPtr<GstBus> bus(gst_element_get_bus(pipeline.get()));
+    GstObjectPtr_t<GstBus> bus(gst_element_get_bus(pipeline.get()));
     gst_bus_add_signal_watch(bus.get());
-    g_signal_connect(bus.get(), "message", G_CALLBACK(handle_bus_message), &context);
+    g_signal_connect(bus.get(), "message",
+                     G_CALLBACK(handle_bus_message), &context);
     UT_LOG("DEBUG hook: bus message handler connected");
 
-    const guint watchdog = g_timeout_add_seconds(timeoutS, handle_watchdog, &context);
-    const guint sampleId = g_timeout_add(250, sample_sink_stats, &context);
-    if (gst_element_set_state(pipeline.get(), GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
-        context.observations.failed = true;
+    const guint watchdog =
+        g_timeout_add_seconds(timeoutS, handle_watchdog, &context);
+    const guint sampleId =
+        g_timeout_add(uiSinkStatsIntervalMs, sample_sink_stats,
+                      &context);
+    if (gst_element_set_state(pipeline.get(), GST_STATE_PLAYING) ==
+        GST_STATE_CHANGE_FAILURE) {
+        context.observations.bFailed = true;
     } else {
         g_main_loop_run(loop.get());
-    }
+    } // end if
 
-    context.observations.recordStateChanges = false;
+    context.observations.bRecordStateChanges = false;
     g_source_remove(watchdog);
     g_source_remove(sampleId);
     poll_sink_stats(&context);
@@ -643,28 +942,38 @@ bool runScenarioFile(const L4Configuration& configuration,
     poll_decoder_error_counts(&context);
     gst_element_set_state(pipeline.get(), GST_STATE_NULL);
 
-    PlaybackObservations& observations = context.observations;
+    PlaybackObservations_t &observations = context.observations;
     gst_validate_runner_exit(runner, TRUE);
-    const std::uint64_t criticalReportsAfter = critical_report_count(runner);
-    observations.validateCriticalReportCount = criticalReportsAfter >= criticalReportsBefore
-                                                   ? criticalReportsAfter - criticalReportsBefore
-                                                   : 0;
+    const std::uint64_t criticalReportsAfter =
+        critical_report_count(runner);
+    observations.validateCriticalReportCount =
+        criticalReportsAfter >= criticalReportsBefore
+            ? criticalReportsAfter - criticalReportsBefore
+            : 0;
     if (observations.validateCriticalReportCount > 0) {
-        UT_LOG_ERROR("GStreamer Validate reported %llu critical report(s)",
-                     static_cast<unsigned long long>(observations.validateCriticalReportCount));
-    }
+        UT_LOG_ERROR(
+            "GStreamer Validate reported %llu critical report(s)",
+            static_cast<unsigned long long>(
+                observations.validateCriticalReportCount));
+    } // end if
 
     gst_bus_remove_signal_watch(bus.get());
 
-    std::uint64_t audioBuffers = 0;
-    buffer_pts_span(context.audioTimeline, observations.audioFirstPtsS, observations.audioLastPtsS, audioBuffers);
+    std::uint64_t audioBuffers = 0;  // Audio buffers counted
+    buffer_pts_span(context.audioTimeline, observations.audioFirstPtsS,
+                    observations.audioLastPtsS, audioBuffers);
     observations.audioPlaybackBuffers = audioBuffers;
-    const NormalPlaybackResult result = NormalPlaybackChecks::evaluate(observations, configuration, mediaInfo, expectedVideoFrames);
+    const NormalPlaybackResult_t result =
+        NormalPlaybackChecks_t::evaluate(observations, configuration,
+                                         mediaInfo,
+                                         expectedVideoFrames);
     log_check(label, "decoder_lifecycle", result.decoderLifecycle);
     log_check(label, "decoder_dimensions", result.decoderDimensions);
     log_check(label, "decoder_drop_count", result.decoderDropCount);
-    log_check(label, "decoder_frame_error_count", result.decoderFrameErrorCount);
-    log_check(label, "decoder_hardware_error_count", result.decoderHardwareErrorCount);
+    log_check(label, "decoder_frame_error_count",
+              result.decoderFrameErrorCount);
+    log_check(label, "decoder_hardware_error_count",
+              result.decoderHardwareErrorCount);
     log_check(label, "caps", result.caps);
     log_check(label, "buffer_flow", result.bufferFlow);
     log_check(label, "buffer_status", result.bufferStatus);
@@ -676,4 +985,5 @@ bool runScenarioFile(const L4Configuration& configuration,
     const bool overall = result.overallPass();
     UT_LOG("%s overall: %s", label.c_str(), overall ? "PASS" : "FAIL");
     return overall;
-}
+} // end runScenarioFile
+// End vts_media_framework.cpp
