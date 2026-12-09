@@ -28,7 +28,7 @@ VTS:
     artifacts:
       - "../../../build-arm/device/l4-rdk-audio-video.tar.gz"
     # Runs the device binary from the bundle directory. run.sh starts westeros and sets LD_LIBRARY_PATH; the binary's default config path points into the bundle.
-    execute: ".././run.sh"
+    execute: "/opt/l4-rdk-audio-video/run.sh"
     type: UT-C
     # UT Core suites to run, in this order. Each name must be a suite registered in src/vts_audio_video.cpp
     suites:

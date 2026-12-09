@@ -112,15 +112,15 @@ if ! "${READELF:-readelf}" -h "${BIN}" | grep -q 'Machine:.*ARM'; then
 fi
 
 # ---- Device bundle ----------------------------------------------------------
-# Builds the standalone bundle that runs from /opt/VTS/l4-rdk-audio-video on a device that does not carry our
+# Builds the standalone bundle that runs from /opt/l4-rdk-audio-video on a device that does not carry our
 # dependency libraries: the stripped test binary, the shared libraries it needs from our dependency build,
-# the device config with /opt/VTS paths, the test configs, the scenarios and the launcher (run.sh from the repo root).
+# the device config with /opt/l4-rdk-audio-video paths, the test configs, the scenarios and the launcher (run.sh from the repo root).
 # Uses SDKTARGETSYSROOT and the arm-oe-linux-gnueabi readelf and strip tools from the SDK sourced above.
 
 BUNDLE=l4-rdk-audio-video
 BINARY=usr/bin/rdkgstreamerplugin/l4test/l4-rdk-audio-video
 DEVICE_VIDEO_DIR=/usr/share/rdk/l4-rdk-audio-video/video-inputs
-BUNDLE_VIDEO_DIR=/opt/VTS/l4-rdk-audio-video/share/video-inputs
+BUNDLE_VIDEO_DIR=/opt/l4-rdk-audio-video/share/video-inputs
 BUNDLE_READELF=arm-oe-linux-gnueabi-readelf
 STRIP=arm-oe-linux-gnueabi-strip
 # Provided by the device's own C and C++ runtime; the bundle does not carry these.

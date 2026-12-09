@@ -109,7 +109,7 @@ class VTSTestHelperClass(utHelperClass):
         # Setup test environment
         self.bin_path = "l4-rdk-audio-video/bin/"
         self.profile_path = "profiles/"
-        self.target_workspace = os.path.join(self.target_workspace, self.module_name).replace("\\", "/")
+        self.target_workspace = os.path.join(self.target_workspace).replace("\\", "/")
         self.run_path = os.path.join(self.target_workspace, self.bin_path).replace("\\", "/")
         self.download_path = os.path.join(self.run_path, self.download_path)
 

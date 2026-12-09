@@ -72,42 +72,42 @@ rackConfig:
                     consoles:
                         - default:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             prompt: "~#"
                         #For multiple instance tests, all SSH configs are used, single test uses 0th instance.
                         - ssh_hal_test_0:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             password: ""
                             prompt: "~#"
                         - ssh_hal_test_1:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             password: ""
                             prompt: "~#"
                         - ssh_hal_test_2:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             password: ""
                             prompt: "~#"
                         - ssh_player:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             password: ""
                             prompt: "~#"
                         - ssh_hal_test:
                             type: "ssh"
-                            port: "xxxx"
+                            port: "xxxx" # Port number for SSH connection
                             username: "root"
                             ip: "xxx.xxx.xxx.xxx" #IP address
                             password: ""
@@ -118,3 +118,4 @@ rackConfig:
                         upload_url_base_dir: "sftp://server-address/home/workspace/tftp/rack1/slot1" # alternative upload location
                         httpProxy:    # Local Proxy if required
                         workspaceDirectory: './logs/workspace'   # Local working directory
+

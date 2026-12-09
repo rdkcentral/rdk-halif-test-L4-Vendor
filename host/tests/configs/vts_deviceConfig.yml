@@ -29,9 +29,9 @@ deviceConfig:
         soc_vendor: "vdevice"
         target_directory: "/opt" # Directory on the device that receives the bundle archive; the bundle extracts to <target_directory>/l4-rdk-audio-video
         prompt: "root@apache-4k" # Prompt string on console
-        download_path: "../share/video-inputs/" # Download path where streams are saved inside the bin folder
+        download_path: "/opt/l4-rdk-audio-video/share/video-inputs/" # Absolute download path for streams on the device (SFTP resolves relative paths from the home directory, not the shell)
         playback_manual_verification: 0 # flag to enable manual playback verification
-        test_config_path: "/opt/VTS/l4-rdk-audio-video/av_test_configurations"
+        test_config_path: "/opt/l4-rdk-audio-video/av_test_configurations"
         all_wait_time: 2400 # Configurable timeout value to limit the total duration of individual suite
         device_type: ["TV"] # Possible values: ["TV", "RecordingDevice", "Tuner", "PlaybackDevice", "AudioSystem", "VideoProcessor", "PureCecSwitch", "Reserved"]
         # Configurable timeout value in seconds to limit the total duration of individual tests, also used by boot module to wait for device to boot up default value is 320 seconds.
@@ -52,3 +52,4 @@ deviceConfig:
                 RCU_IR: 6
                 RCU_BT: 7
                 RCU_RF4CE: 8
+

@@ -26,9 +26,13 @@ import sys
 from pathlib import Path
 import re
 import tempfile
+import time
 
 dir_path = os.path.dirname(os.path.realpath(__file__))
 sys.path.append(os.path.join(dir_path, "../"))
+
+# Maximum time to wait for the bundle archive to be extracted on the DUT.
+TAR_EXTRACT_TIMEOUT_S = 10
 
 from vts_l4_helper import VTSTestHelperClass
 from raft.framework.core.logModule import logModule
@@ -59,17 +63,35 @@ class L4TestClass(VTSTestHelperClass):
         if TRANSFER_LOCAL_FILE is None or not os.path.exists(TRANSFER_LOCAL_FILE):
             self.log.error(f"VTS unified test package not found: {TRANSFER_LOCAL_FILE}")
             return False
-        TRANSFER_REMOTE_DIR = self.cpe.get("target_directory") + "/VTS"
+        TRANSFER_REMOTE_DIR = self.cpe.get("target_directory")
         self.session.write(f"mkdir -p {TRANSFER_REMOTE_DIR}")
         TRANSFER_REMOTE_FILE = f"{TRANSFER_REMOTE_DIR}/{os.path.basename(TRANSFER_LOCAL_FILE)}"
         self.log.stepStart(f'Transfer {TRANSFER_LOCAL_FILE} to {TRANSFER_REMOTE_DIR} on DUT')
-        self.utilities.sftpCopy(self.hal_sessions[0], TRANSFER_LOCAL_FILE, TRANSFER_REMOTE_FILE)
+        self.utilities.sftpCopy(self.hal_sessions[0], TRANSFER_LOCAL_FILE, TRANSFER_REMOTE_DIR)
         self.log.stepResult(True, 'File transferred to DUT and verified')
         self.log.stepStart('Extract VTS unified test package on DUT')
-        self.session.write(f"cd {TRANSFER_REMOTE_DIR}")
-        self.session.write(f"tar -zxf {os.path.basename(TRANSFER_LOCAL_FILE)}")
-        self.session.write("cd bin")
-        self.log.stepResult(True, 'VTS unified test package extracted')
+        # Run tar in the foreground and wait for its exit status, so the test does not start while files are still being written.
+        session = self.hal_sessions[0]
+        session.write(f"cd {TRANSFER_REMOTE_DIR} && tar -zxf {os.path.basename(TRANSFER_LOCAL_FILE)}; echo TAR_RC=$?")
+        output = ""
+        exit_code = None
+        deadline = time.time() + TAR_EXTRACT_TIMEOUT_S
+        while exit_code is None and time.time() < deadline:
+            output += session.read_until(session.prompt)
+            match = re.search(r"TAR_RC=(\d+)", output)
+            if match:
+                exit_code = int(match.group(1))
+        if exit_code != 0:
+            self.log.stepResult(False, f"Extraction failed (tar exit code {exit_code}): {output}")
+            return False
+        # Confirm the files the test needs are in place before continuing.
+        bundle_dir = f"{TRANSFER_REMOTE_DIR}/l4-rdk-audio-video"
+        session.write(f"test -x {bundle_dir}/bin/l4-rdk-audio-video && test -x {bundle_dir}/run.sh && echo BUNDLE_CHECK_OK")
+        check = session.read_until(session.prompt)
+        if "BUNDLE_CHECK_OK" not in check:
+            self.log.stepResult(False, f"Extracted bundle is incomplete in {bundle_dir}")
+            return False
+
         return True
 
     def testFunction(self):
