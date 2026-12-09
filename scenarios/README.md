@@ -4,8 +4,8 @@ Each AV test runs one scenario file. The scenario decides what happens on the pi
 The C++ test runner reads these files on the device. They are not compiled into the binary.
 
 Which scenario a test uses is set in the AV test configuration:
-- `AVModule.L4.<Suite>.scenario` sets the default for every test of the suite.
-- `AVModule.L4.<Suite>.<Test>.scenario` overrides the default for one test.
+- `AVModule.actions` maps each action id to a scenario file name.
+- `AVModule.L4Test` entries in `streams_config/<use case>.yaml` select that mapping with their `action` field.
 - `AVModule.scenario_dir` sets the folder, relative to the install base. The default is `scenarios`.
 
 ## Files
