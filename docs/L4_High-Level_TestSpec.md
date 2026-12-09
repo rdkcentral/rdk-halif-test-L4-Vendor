@@ -3,7 +3,7 @@
 | Item | Detail |
 |---|---|
 | Component | `rdk-halif-test-L4-Vendor` (binary `l4-rdk-audio-video`) |
-| Version | `0.2` |
+| Version | `1.1` |
 | Author(s) | Shibu Thomas |
 | Date | 09-12-2026 |
 | Audience | LTTS team and customer team |
@@ -14,8 +14,8 @@
 
 | Version | Date | Author | Change |
 |---|---|---|---|
-| 0.1 | 19-11-2026 | Shibu Thomas | Initial customer draft |
-| 0.2 | 09-12-2026 | Shibu Thomas | Updated document based on design review |
+| 1.0 | 19-11-2026 | Shibu Thomas | Initial customer draft |
+| 1.1 | 09-12-2026 | Shibu Thomas | Updated document based on design review |
 
 ---
 
