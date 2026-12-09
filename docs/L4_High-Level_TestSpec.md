@@ -3,10 +3,9 @@
 | Item | Detail |
 |---|---|
 | Component | `rdk-halif-test-L4-Vendor` (binary `l4-rdk-audio-video`) |
-| Version | `0.3` |
-| Status | Draft for customer review |
+| Version | `0.2` |
 | Author(s) | Shibu Thomas |
-| Date | 07-12-2026 |
+| Date | 09-12-2026 |
 | Audience | LTTS team and customer team |
 
 ---
@@ -16,7 +15,7 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 19-11-2026 | Shibu Thomas | Initial customer draft |
-| 0.2 | 09-12-2026 | Shibu Thomas | Updated document based on review comments in #26 |
+| 0.2 | 09-12-2026 | Shibu Thomas | Updated document based on design review |
 
 ---
 
@@ -51,7 +50,7 @@ The framework runs the 85 test cases of [L4 Test Cases](L4_Test_Cases.md) as six
 - [L4 Test Cases](L4_Test_Cases.md): test case specification and TC IDs.
 - [L4 Build Steps](L4_Build_Steps.md): build and manual run instructions.
 - [L4 Stream Mapping](L4_Stream_Mapping.md): test case to stream mapping.
-- [L4 AV Low-Level Design](L4_AV_Low_Level_Design.md): low-level design of the framework.
+- [L4 AV Low-Level Design](L4_Low_Level_Design.md): low-level design of the framework.
 
 
 ---
@@ -155,7 +154,7 @@ flowchart TB
 
 ## 4. Low-level design (LLD)
 
-The low-level design is in a separate document: [L4 AV Low-Level Design](L4_AV_Low_Level_Design.md). Its sections are numbered from 1, for example LLD section 3.7 (scenario engine) and LLD section 2.1 (AV test configuration).
+The low-level design is in a separate document: [L4 AV Low-Level Design](L4_Low_Level_Design.md). Its sections are numbered from 1, for example LLD section 3.7 (scenario engine) and LLD section 2.1 (AV test configuration).
 
 ## 5. Extensibility and maintenance
 

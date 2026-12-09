@@ -4,9 +4,8 @@
 |---|---|
 | Component | `rdk-halif-test-L4-Vendor` (binary `l4-rdk-audio-video`) |
 | Version | `0.2` |
-| Status | Draft for customer review |
 | Author(s) | Shibu Thomas |
-| Date | 07-12-2026 |
+| Date | 09-12-2026 |
 | Audience | LTTS team and customer team |
 
 **Revision history**
@@ -14,7 +13,7 @@
 | Version | Date | Change |
 |---|---|---|
 | 0.1 | 19-11-2026 | Initial customer draft |
-| 0.2 | 09-12-2026 | Updated document based on review comments in #26 |
+| 0.2 | 09-12-2026 | Updated document based on design review |
 
 ---
 
@@ -112,11 +111,9 @@ Use-case file (`<streams_config_dir>/<UseCase>.yaml`):
 ```yaml
 AVModule:
   name: NormalPlayback                                     # must equal the file name
-  input_streams_path: share/video-inputs
   delay_between_play: 100                                  # ms between entries; default 0
   L4Test:
     - tcid: VTS_L4_H264_1501
-      use_case: NormalPlayback
       action: normal_play                                  # must be an id in AVModule.actions
       stream_name: Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4   # must be an input in AVStreams
 ```
@@ -218,9 +215,9 @@ Host configuration:
 | | `all_wait_time` | Timeout that limits the total duration of the suite |
 | | `streams_download_url` | Stream server URL. The host downloads each stream from `<URL>` plus its `input` |
 | `host/tests/TestCases/vts_l4_test_setup.yaml` | `VTS.test.suites.0.name` | UT Core suite to run: `L4AudioVideoTestSuite` |
-| | `VTS.test.suites.0.tests` | Use cases to run, in order (currently `NormalPlayback`) |
+| | `VTS.test.suites.0.tests` | Use cases to run, in order |
 | | `VTS.test.artifacts` | Bundle archive (`../../../build-arm/device/l4-rdk-audio-video.tar.gz`) |
-| | `VTS.test.execute` | `.././run.sh` |
+| | `VTS.test.execute` | `/opt/l4-rdk-audio-video/run.sh` |
 
 Environment overrides on the device: `L4_CONFIG` (platform configuration) and `L4_TEST_CONFIG` (AV test configuration).
 
@@ -254,13 +251,16 @@ classDiagram
     class L4TestConfig {
         +bool userChoice
         +string inputStreamsPath
-        +string scenarioDir
-        +map actions
-        +uint delayBetweenPlayMs
         +map streams
-        +vector tests
+        +L4UseCase useCase
+    }
+    class L4UseCase {
+        +string name
+        +uint delayBetweenPlayMs
+        +vector entries
     }
     class L4StreamInfo {
+        +string id
         +string input
         +string path
         +uint durationS
@@ -269,17 +269,17 @@ classDiagram
         +uint audioErrorFrames
         +uint videoErrorFrames
     }
-    class L4TestEntry {
+    class L4Entry {
         +string tcid
         +string action
-        +string streamName
+        +string scenario
+        +string streamId
     }
     class ConfigurationLayer {
         +load(path) L4Configuration$
     }
     class TestConfigLayer {
         +load(globalPath, useCase) L4TestConfig$
-        +find(config, tcid) L4TestEntry$
     }
     class runConfiguredTest {
         <<function>>
@@ -292,7 +292,8 @@ classDiagram
     class VTSL4Helper
 
     L4TestConfig o--> L4StreamInfo
-    L4TestConfig o--> L4TestEntry
+    L4TestConfig o--> L4UseCase
+    L4UseCase o--> L4Entry
     TestConfigLayer ..> L4TestConfig
     ConfigurationLayer ..> L4Configuration
     runConfiguredTest ..> ConfigurationLayer
@@ -303,7 +304,7 @@ classDiagram
 ```
 
 ### 3.2 Python RAFT test host
-- Files: `host/tests/TestCases/vts_l4_test.py`, `host/tests/TestCases/vts_l4_helper.py`, `host/tests/TestCases/vts_l4_test_setup.yaml`, `host/tests/configs/vts_deviceConfig.yml`, `host/tests/configs/vts_rack_config.yml`.
+- Files: `host/tests/TestCases/vts_l4_test.py`, `host/tests/TestCases/vts_l4_helper.py`, `host/tests/TestCases/vts_l4_test_setup.yaml`, `host/tests/configs/vts_deviceConfig.yml`, `host/tests/configs/vts_rack_config.yml`, `host/tests/TestCases/vts_l4_test_info.yaml`.
 - Flow (the same shape as the existing VTS suites):
   1. Read the global AV test configuration, its stream configuration and the use-case files from the repository (`load_test_plan()`), and check them against the rules in sections 2.1 and 2.2.
   2. Build the run plan: the host builds the plan from the `include_<n>` entries in `vts_l4_test_info.yaml`.
@@ -331,7 +332,7 @@ classDiagram
 ### 3.5 Platform configuration parser
 - Files: `include/vts_configuration.h`, `src/vts_configuration.cpp`, `config/platform.yaml`.
 - `ConfigurationLayer::load(path)` reads `platform.yaml` through the UT Core YAML parser (UT KVP: `ut_kvp_open`, `ut_kvp_getStringField`) using dotted keys, and fills `L4Configuration`.
-- The playback engine uses `elements.audio_sink` and `elements.video_sink` through the platform layer, and `verification.frame_drop_threshold_percent` and `verification.allowed_frame_drops` in the buffer status check (section 4.2). The keys `playback.volume`, `playback.mute` and `verification.av_sync_tolerance_ms` are parsed and kept; the engine does not use them.
+- The playback engine uses `elements.audio_sink` and `elements.video_sink` through the platform layer, and `verification.frame_drop_threshold_percent` `verification.allowed_frame_drops` and `verification.av_sync_tolerance_ms`.
 
 ### 3.6 AV test configuration and stream configuration parser
 - Files: `include/vts_test_config.h`, `src/vts_test_config.cpp`.
@@ -347,9 +348,9 @@ classDiagram
 
 ### 3.7 Scenario engine
 - Files: `src/vts_media_framework.cpp`.
-- `runScenarioFile(configuration, suite, scenarioPath, mediaPath, timeoutS, expectedVideoFrames, expectedDurationS)` plays one scenario on one stream and returns `true` when the playback checks of section 4.2 pass. Its parameters:
+- `runScenarioFile(configuration, suite, scenarioPath, mediaPath, timeoutS, expectedVideoFrames, expectedDurationS)` plays one scenario on one stream and returns `true` when the playback checks pass. Its parameters:
   - `configuration`: the platform configuration (section 3.5).
-  - `suite`: the use-case name, for example `NormalPlayback`. The audio duration check (section 4.2) applies to `NormalPlayback` only.
+  - `suite`: the use-case name, for example `NormalPlayback`.
   - `scenarioPath`: the GstValidate scenario file (section 2.3).
   - `mediaPath`: the stream file on the device.
   - `timeoutS`: the watchdog limit, the stream length plus 120 s.
@@ -378,31 +379,12 @@ A test passes when, for every stream:
 - the stream file exists.
 - the scenario reaches EOS (section 2.3.3) without a pipeline ERROR and before the time limit.
 - GstValidate reports no issue.
-- every playback check of section 4.2 passes, is N/A or is SKIPPED (section 4.3).
+- every playback check passes, is N/A or is SKIPPED (section 4.2).
 - when `userChoice` is true, the operator answers `Y`.
 
 The intended criteria for each suite are in [L4 Test Cases](L4_Test_Cases.md), section "Validation Methods".
 
-Check results are described in section 4.3.
-
-### 4.2 Playback checks
-
-Each stream run evaluates the twelve checks below. Each check is logged with the stream file name and the check name, for example `clip.mp4 caps ok: ...`. The checks read the observations of the run: GStreamer bus messages, buffer and caps probes on the video and audio sink pads, sink signals and sink properties, and, on the Amlogic platform, the decoder status file.
-
-| Check | Passes when | Fails when | N/A when | SKIPPED when |
-|---|---|---|---|---|
-| `decoder_lifecycle` | The video sink goes PAUSED then PLAYING, the pipeline reaches PLAYING, and the sink renders a first video frame. | The sink has no decode-error callback; the sink reports a decode error; the sink does not reach PAUSED, or does not reach PLAYING after PAUSED; the pipeline never reaches PLAYING; no first frame is rendered. | No video stream. | Never. |
-| `decoder_dimensions` | The decoder frame width and height equal the width and height of the file. | The decoder status cannot be read, shows no channel or several channels, or the dimensions differ from the file. | No video stream. | Platform without the decoder status (not Amlogic). |
-| `decoder_drop_count` | The decoder drop count is at most `allowed_frame_drops`. | The decoder status cannot be read, shows no channel or several channels, or the count is missing or above the limit. | No video stream. | Platform without the decoder status. |
-| `decoder_frame_error_count` | The decoder frame error count (`fra err count`) is 0. | The decoder status cannot be read, shows no channel or several channels, the property is missing, or the count is above 0. | No video stream. | Platform without the decoder status. |
-| `decoder_hardware_error_count` | The decoder hardware error count (`hw err count`) is 0. | The decoder status cannot be read, shows no channel or several channels, the property is missing, or the count is above 0. | No video stream. | Platform without the decoder status. |
-| `caps` | Caps are negotiated at the video sink pad; H.264 caps include `alignment=au`; the width, height and frame rate in the caps equal those of the file. | No caps event at the video sink pad; H.264 caps without `alignment=au`; a size or frame rate that differs from the file. | No video stream. | Never. |
-| `buffer_flow` | At least one buffer passes the video sink pad. | No buffer passes the video sink pad. | No video stream. | Never. |
-| `buffer_status` | Dropped frames are at most `frame_drop_threshold_percent` of the stream's `video_frames`, or, when `video_frames` is 0, at most `allowed_frame_drops`; the sink reports no buffer underflow. | The drop limit is exceeded; the sink reports a buffer-underflow event; the sink has no buffer-underflow callback. | No video stream. | Never. |
-| `av_sync` | The sink's PTS-error callback reports no error. | The sink reports a PTS error; the sink has no PTS-error callback. | No audio stream. | Never. |
-| `pipeline_state` | The pipeline state changes are NULL to READY, READY to PAUSED and PAUSED to PLAYING, with no further change during the run. | A state change is missing or unexpected. | Never. | Never. |
-| `audio_caps` | Caps are negotiated at the audio sink pad. For raw PCM, the sample rate equals the sample rate of the file; encoded (passthrough) caps are accepted. | No caps event at the audio sink pad; raw PCM at a sample rate that differs from the file. | No audio stream. | Never. |
-| `audio_duration` | The span from the first to the last audio PTS is within 0.25 s of the `duration` of the stream. | No timestamped audio buffer reaches the audio sink; the span differs from the stream duration. | No audio stream; the use case is not `NormalPlayback`; the stream configuration has no duration. | Never. |
+Check results are described in section 4.2.
 
 Notes on the checks:
 
@@ -411,7 +393,7 @@ Notes on the checks:
 - The four decoder checks read the Amlogic decoder status file, `/sys/class/vdec/vdec_status`, or the path in the `VDEC_STATUS_PATH` environment variable. They run on the Amlogic platform only.
 - The video checks are N/A for an audio-only file. `av_sync` is N/A for a video-only file, because it compares audio with video.
 
-### 4.3 Check results
+### 4.2 Check results
 
 Each check ends in one of four results:
 
@@ -435,24 +417,20 @@ Each check ends in one of four results:
 
 | Condition | Behaviour | Reported as |
 |---|---|---|
-| AV test configuration invalid (rules in 2.1) | Run stops | `AV test configuration error: ...` |
-| Bundle archive missing | Run stops | `Artifact not found` |
 | Platform configuration missing or invalid | Test fails | `platform configuration failed: ...` in UT log |
 | AV test configuration missing or invalid on device | Test fails | `test configuration failed (...)` in UT log |
 | Use-case file missing, or its `AVModule.name` differs from the use case | Test fails | `test configuration failed (...)` in UT log |
 | Stream file missing on device | Test fails | `stream file not found` |
-| Stream download fails (`downloadToDevice`) | Test fails; the run continues | `Failed to download streams` in host log |
-| Stream download URL missing (`streams_download_url` in `vts_deviceConfig.yml`) | Run stops | `AV test configuration error` in host log |
 | Scenario name is not a plain file name (section 3.6) | Test fails | `test configuration failed (...)` in UT log |
 | Scenario file not found | Test fails | `scenario file not found` |
 | Platform mismatch | Test fails | Exception message in UT log |
 | Pipeline cannot be created | Test fails | `Could not create pipeline` |
 | Pipeline ERROR during the scenario | Test fails | `Pipeline error: ...` |
-| End of stream during the scenario | Verdict comes from GstValidate | `GStreamer Validate reported N issue(s)` if any |
+| End of stream during the scenario | Verdict comes from GstValidate | `GStreamer Validate reported N critical report(s)` if any |
 | Pipeline reaches NULL before EOS | Test fails | `Run stopped without reaching EOS` |
-| State change fails | Test fails | `Failed to set PLAYING` |
+| State change fails | Test fails | `Pipeline never reached PLAYING` |
 | Scenario runs past its time limit (stream length plus 120 s) | Test fails | `Scenario did not finish within its time limit` |
-| GstValidate reports an issue | Test fails | `GStreamer Validate reported N issue(s)` |
+| GstValidate reports an issue | Test fails | `GStreamer Validate reported N critical report(s)` |
 | Operator answers `N` or gives no answer | Test fails | Host log: operator verdict |
 | Binary crashes or hangs | Menu restarted; test fails | `Run Summary not found` |
 
