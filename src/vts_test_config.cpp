@@ -92,8 +92,8 @@ int64_t parseInteger(const std::string& text, const std::string& where)
 uint32_t parseUnsigned(const std::string& text, const std::string& where)
 {
     const int64_t value = parseInteger(text, where);
-    if (value < 0) {
-        throw std::runtime_error(where + " must not be negative");
+    if (value < 0 || value > UINT32_MAX) {
+        throw std::runtime_error(where + " must be in the range 0.." + std::to_string(UINT32_MAX));
     }
     return static_cast<uint32_t>(value);
 }
