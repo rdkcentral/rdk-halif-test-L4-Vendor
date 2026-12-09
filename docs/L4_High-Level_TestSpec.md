@@ -3,12 +3,11 @@
 | Item | Detail |
 |---|---|
 | Component | `rdk-halif-test-L4-Vendor` (binary `l4-rdk-audio-video`) |
-| Version | `0.2` |
+| Version | `0.3` |
 | Status | Draft for customer review |
 | Author(s) | Shibu Thomas |
-| Reviewers | Sky Team |
-| Date | 02-12-2026 |
-| Audience | LTTS team and Sky team |
+| Date | 09-12-2026 |
+| Audience | LTTS team and customer team |
 
 ---
 
@@ -17,17 +16,8 @@
 | Version | Date | Author | Change |
 |---|---|---|---|
 | 0.1 | 19-11-2026 | Shibu Thomas | Initial customer draft |
-| 0.2 | 02-12-2026 | Shibu Thomas | Applied review comments: Added AV test configuration and scenarios as part of the bundle, playback requirement tables removed and framework requirements renumbered, "Runs on" column added to the layer table |
-
----
-
-## Approvals
-
-| Role | Name | Signature / date |
-|---|---|---|
-| Design owner | Shibu Thomas | |
-| Reviewer | Sky team | |
-| Customer acceptance | Sky Team | |
+| 0.3 | 09-12-2026 | Shibu Thomas | Removed the `Test1` to `TestN` structure: one UT Core suite, `L4AudioVideoTestSuite`, with one test per use case, as in the first-dev-release branch. Bundle is created by `build-arm.sh`. Removed the `KNOWN_SUITES` reference; "New suite" changed to "New test" in section 5.1. Section numbers updated to match the LLD. |
+| 0.2 | 07-12-2026 | Shibu Thomas | Applied review comments: Added AV test configuration and scenarios as part of the bundle, playback requirement tables removed and framework requirements renumbered, "Runs on" column added to the layer table |
 
 ---
 
@@ -45,11 +35,11 @@ Please refer to [L4 Test Cases](L4_Test_Cases.md).
 |---|---|
 | AV | Audio-Video |
 | Platform configuration | `config/platform.yaml` (device: `etc/platform.yaml`). Platform name, elements, sinks, and verification keys. Parsed by `ConfigurationLayer::load` |
-| AV test configuration | `av_test_configurations/vts_l4_av_test_config.yaml`. Suites, tests, scenario names, streams, and the operator-verdict switch. Parsed by `TestConfigLayer::load` |
+| AV test configuration | `av_test_configurations/vts_l4_av_test_config.yaml`. Suites, tests, streams, and the operator-verdict switch. Parsed by `TestConfigLayer::load` |
 | Stream configuration | `av_test_configurations/vts_l4_av_stream_config.yaml` (`AVStreams`). Stream files and their expected lengths and frame counts. Included from the AV test configuration with `include_<n>` |
-| Scenario file | A GstValidate scenario (`.scenario`) that a test runs on the pipeline: play, pause, seek, wait, and stop. Read from `scenario_dir` on the DUT |
-| Suite | A UT Core suite, one per use case, for example `NormalPlayback` |
-| Test | A UT Core test inside a suite, named `Test1` to `TestN`. Its entry is found in the AV test configuration |
+| Scenario file | A GstValidate scenario (`.scenario`) that drives the pipeline of one test with play, pause, seek, and wait actions. It ends at EOS. The file for each action is fixed by the design (LLD section 1.2.3) |
+| Suite | The UT Core suite `L4AudioVideoTestSuite`, which holds one test per use case |
+| Test | A UT Core test in the suite, one per use case, for example `NormalPlayback`. The use-case file lists its entries |
 | GstValidate | GStreamer validation framework. Attaches monitors to the pipeline and reports issues |
 | playbin | GStreamer high-level playback element |
 | UT Core | Unit-test framework that registers suites and tests, runs them, and prints the run summary |
@@ -61,7 +51,7 @@ Please refer to [L4 Test Cases](L4_Test_Cases.md).
 ### 1.4 References
 - [L4 Test Cases](L4_Test_Cases.md): test case specification and TC IDs.
 - [L4 Build Steps](L4_Build_Steps.md): build and manual run instructions.
-- [L4 Stream Mapping](L4_Stream_Mapping.md): test case to stream mapping, with the streams Sky must confirm.
+- [L4 Stream Mapping](L4_Stream_Mapping.md): test case to stream mapping.
 - [L4 AV Low-Level Design](L4_AV_Low_Level_Design.md): low-level design of the framework.
 
 
@@ -95,12 +85,12 @@ The framework requirements are listed below. Pass criteria are described in LLD 
 
 ### 2.3 Constraints and assumptions
 - Target runtime: RDK device with GStreamer, the GstValidate library, and the platform's playbin sinks installed.
-- Build host: CMake 3.18 or later, GStreamer and GstValidate development packages, FFmpeg, libfyaml, and GoogleTest. CMake still requires libcurl, but the binary does not use it: the host downloads the streams. Python 3 with PyYAML is needed by the host and the bundle script.
+- Build host: CMake 3.18 or later, GStreamer and GstValidate development packages, FFmpeg, GoogleTest, and the libraries that UT Control's YAML parser (UT KVP) is built on: libfyaml and libcurl. The L4 code reads YAML only through the UT KVP API. libcurl is used only for configuration includes given as http or https URLs. Python 3 with PyYAML is needed by the host.
 - Cross-compilation: the ARM SDK environment (`SDKTARGETSYSROOT`) must be sourced before the bundle is built.
 - The Python host uses the RAFT framework (`python_raft`, `ut-raft`, `rdk_raft`), an external dependency pinned in `build_dependencies.sh` of the unified VTS repository.
-- **The AV test configuration and the stream configuration are part of the bundle**, under `<install base>/av_test_configurations/`. The bundle script copies them from the repository. The host reads the same files from the repository to plan the run.
+- **The AV test configuration and the stream configuration are part of the bundle**, under `<install base>/av_test_configurations/`. `build-arm.sh` copies them from the repository. The host reads the same files from the repository to plan the run.
 - Stream files are downloaded to the DUT by the host (RAFT `downloadToDevice`), from `AVModule.stream_download_path` plus each stream's relative path, into `AVModule.input_streams_path`. They are deleted after each test.
-- Scenario files (`scenarios/*.scenario`) are part of the bundle and are installed under the install base, in the folder named by `AVModule.scenario_dir`.
+- Scenario files (`scenarios/*.scenario`) are fixed by the design. They are part of the bundle and are installed under `<install base>/scenarios/` (LLD section 1.2.3).
 - The device binary runs one test at a time.
 
 ---
@@ -113,7 +103,7 @@ The framework requirements are listed below. Pass criteria are described in LLD 
 flowchart TB
     subgraph build["Build host"]
         cmake["CMake build<br/>(one platform source)"]
-        bundle["arm-deps/make-device-bundle.py"]
+        bundle["build-arm.sh<br/>(creates the bundle)"]
         cfg_src[("config/platform.yaml")]
         av_src[("av_test_configurations/")]
         cmake --> bundle
@@ -133,8 +123,8 @@ flowchart TB
 
     subgraph device["RDK device: /opt/l4-rdk-audio-video"]
         runsh["run.sh"]
-        ut["UT Core menu<br/>suites NormalPlayback ... MetadataPropagation"]
-        run["runConfiguredTest(suite, name)"]
+        ut["UT Core menu<br/>suite L4AudioVideoTestSuite, one test per use case"]
+        run["runConfiguredTest(useCase)"]
         platform_cfg["ConfigurationLayer::load<br/>(etc/platform.yaml, unchanged)"]
         test_cfg["TestConfigLayer::load<br/>(av_test_configurations/*.yaml)"]
         engine["runScenarioFile()<br/>GstValidate scenario"]
@@ -153,17 +143,17 @@ flowchart TB
     run -. "Run Summary (UT Core output)" .-> helper
 ```
 
-| Layer | Runs on | Responsibility |
-|---|---|---|
-| Test configuration | Host and DUT | Defines each test's scenario and streams, and the operator-verdict switch |
-| Stream configuration | Host and DUT | Defines stream files, expected length, and frame counts |
-| Platform configuration | DUT | Platform identity, sinks, and verification keys |
-| UT Core suites and tests | DUT | Registers the use-case suites and `Test1` to `TestN`; reports each result |
-| Test configuration parser | DUT | Parses and checks the AV test and stream configuration |
-| Scenario engine | DUT | Runs the scenario on the platform pipeline and decides pass or fail |
-| Platform pipeline | DUT | Builds the playbin pipeline and sinks for one SoC |
-| Verification | DUT | Attaches monitors; its issue count is part of the result |
-| Orchestration | Host | Deploys the bundle, runs each test through the menu, answers the operator prompt, collects results |
+| Layer | Runs on |
+|---|---|
+| Test configuration | Host and DUT |
+| Stream configuration | Host and DUT |
+| Platform configuration | DUT |
+| UT Core suites and tests | DUT |
+| Test configuration parser | DUT |
+| Scenario engine | DUT |
+| Platform pipeline | DUT |
+| Verification | DUT |
+| Orchestration | Host |
 
 ## 4. Low-level design (LLD)
 
@@ -175,7 +165,7 @@ The low-level design is in a separate document: [L4 AV Low-Level Design](L4_AV_L
 
 | Change | Files | Reason |
 |---|---|---|
-| New suite | `src/vts_audio_video.cpp`, `vts_l4_test.py` (`KNOWN_SUITES`) | Suites are registered at build time |
+| New test | `src/vts_audio_video.cpp` (an `AVL4_TEST` line) | Tests are registered at build time |
 | New GstValidate action in a scenario | None. Scenario files only | GstValidate parses and runs the actions |
 | New validator or metadata check | `src/vts_media_framework.cpp`, `src/vts_verification.cpp` | Current pass criteria are in LLD section 1.4.2 |
 | New platform | `config/platform.yaml`, `CMakeLists.txt` | Each platform supplies its own pipeline |
