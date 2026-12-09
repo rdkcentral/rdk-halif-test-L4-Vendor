@@ -304,9 +304,9 @@ Validate the audio-only backward seek pipeline for correct seek and flush event 
 
 | TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
 | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1301_03 | N/A | AAC | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_AC3_1301_03 | N/A | AC3 | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_EAC3_1301_03 | N/A | EAC3 | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a28126_v36000_600sec.mp4 |
+| VTS_L4_AAC_1301_03 | N/A | AAC | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AC3_1301_03 | N/A | AC3 | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+| VTS_L4_EAC3_1301_03 | N/A | EAC3 | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
 
 ### 5.3 Video only
 
