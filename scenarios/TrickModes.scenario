@@ -1,0 +1,12 @@
+description, seek=true, handles-states=true, need-clock-sync=true
+play, playback-time=0.0
+wait, duration=3.0
+seek, name=FastForward2x, start=3.0, rate=2.0, flags=accurate+flush
+wait, duration=5.0
+seek, name=Rewind2x, start=13.0, rate=-2.0, flags=accurate+flush
+wait, duration=5.0
+seek, name=SlowForward0_5x, start=3.0, rate=0.5, flags=accurate+flush
+wait, duration=6.0
+seek, name=Rewind4x, start=50.0, rate=-4.0, flags=accurate+flush
+wait, duration=3.0
+seek, name=Normal1x, start=38.0, rate=1.0, flags=accurate+flush

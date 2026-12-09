@@ -8,7 +8,7 @@ set -e
 
 ARM_DEPS=$(cd "$(dirname "$0")" && pwd)
 OUT=${ARM_DEPS}/sysroot
-COMPONENTS="zlib libffi pcre glib orc libxml2 json-glib gstreamer gst-plugins-base gst-devtools ffmpeg curl libfyaml googletest"
+COMPONENTS="zlib libffi pcre2 glib orc libxml2 json-glib gstreamer gst-plugins-base gst-devtools ffmpeg curl libfyaml googletest"
 
 # Same environment as build-dep.sh, so the preflight checks the tools the component builds will use.
 . /opt/toolchains/rdk-glibc-x86_64-arm-toolchain/environment-setup-armv7vet2hf-neon-oe-linux-gnueabi
