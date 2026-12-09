@@ -35,6 +35,6 @@ VTS:
       0:
         name: "L4AudioVideoTestSuite"
         tests:
-          -"NormalPlayback"
+          - "NormalPlayback"
 
 
