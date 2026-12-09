@@ -248,6 +248,6 @@ void registerAvTestGroups()
                                      UT_TESTS_L4);
 } // end registerAvTestGroups
 
-class L4AudioVideoTestSuite_t : public UTCore {};
-AVL4_TEST(L4AudioVideoTestSuite_t, NormalPlayback)
+class L4AudioVideoTestSuite : public UTCore {};
+AVL4_TEST(L4AudioVideoTestSuite, NormalPlayback)
 // End vts_audio_video.cpp
