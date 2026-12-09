@@ -161,8 +161,14 @@ validateAmlogicFrameDimensions(int inputWidth, int inputHeight)
     if (inputWidth <= 0 || inputHeight <= 0) {
         return {true, false, "Input video dimensions are unavailable"};
     }
-    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath ? configuredPath : gpchDefaultVdecStatusPath;
+    const char *configuredPath = std::getenv("VDEC_STATUS_PATH");
+    std::string path = gpchDefaultVdecStatusPath;
+    if (configuredPath != nullptr && *configuredPath != '\0') {
+        const std::string candidatePath(configuredPath);
+        if (isValidStatusPath(candidatePath) == true) {
+            path = candidatePath;
+        } // end if
+    } // end if
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
