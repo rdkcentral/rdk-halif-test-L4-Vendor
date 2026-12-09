@@ -40,7 +40,7 @@ deviceConfig:
         boot_volatile_directory: "/tmp" # User needs to update based on their soc
         test:
             profile: "../../../profiles/hfp-unified_example.yaml" #HFP profile used to meet platform requirements
-            streams_download_url: "http://192.168.40.122:8000/" #URL path from which the streams are downloaded to the device (URL can be changed based on host machine IP address)
+            streams_download_url: "http://xxx.xxx.xxx.xxx:xxxx/" #URL path from which the streams are downloaded to the device (URL & PORT can be changed based on host machine IP address)
             device_network_list: "path on target device for hdmi_cec_device_list_info.txt" # File path where the connected HDMI CEC device list is stored
             platform_led_config: "../../../vts_hal_test_components/indicator/test_configuration/vts_indicator_LED_config_vdevice.yaml"
             motionsensor_controller_port: xxxx # Port where the motionsensor vcomponent control plane is listening

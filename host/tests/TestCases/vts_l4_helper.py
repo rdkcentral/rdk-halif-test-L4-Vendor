@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-#** *****************************************************************************
+# ** *****************************************************************************
 # *
 # * If not stated otherwise in this file or this component's LICENSE file the
 # * following copyright and licenses apply:
@@ -18,7 +18,7 @@
 # * See the License for the specific language governing permissions and
 # * limitations under the License.
 # *
-#* ******************************************************************************
+# * ******************************************************************************
 
 import os
 import sys
@@ -53,7 +53,6 @@ class VTSTestHelperClass(utHelperClass):
         """
         _, stream_ext = os.path.splitext(stream_name)
         return stream_ext.lstrip('.') if stream_ext else "mp4"
-
 
     def __init__(self, module_name: str, test_name: str, qc_id: str,
                  test_suites: list = None, l4_yaml_path: str = None,
@@ -108,7 +107,7 @@ class VTSTestHelperClass(utHelperClass):
             session.prompt = self.prompt
 
         # Setup test environment
-        self.bin_path = "/opt/VTS/l4-rdk-audio-video/bin/"
+        self.bin_path = "l4-rdk-audio-video/bin/"
         self.profile_path = "profiles/"
         self.target_workspace = os.path.join(self.target_workspace, self.module_name).replace("\\", "/")
         self.run_path = os.path.join(self.target_workspace, self.bin_path).replace("\\", "/")
@@ -131,7 +130,7 @@ class VTSTestHelperClass(utHelperClass):
 
             profile_file_path = os.path.join(self.profile_path, os.path.basename(final_profile)).replace("\\", "/")
             # Append profile path to execution command
-            self.test_config.test.execute = self.test_config.test.execute # + f" -p {profile_file_path}"
+            self.test_config.test.execute = self.test_config.test.execute
 
             hal_session = self.hal_sessions[i]
             ut_menu = UTSuiteNavigatorClass(self.test_config, None, hal_session)
@@ -214,15 +213,15 @@ class VTSTestHelperClass(utHelperClass):
             # Return defaults if parsing fails
             input == stream_name
 
-            str_name = f"{self.tcid}.{stream_ext}" # Use original extension
+            str_name = f"{self.tcid}.{stream_ext}"  # Use original extension
 
             return {
-            "input": str_name,  # Original stream name
-            "duration": 60,
-            "audio_frames": 00,
-            "video_frames": 00,
-            "audio_error_frames": 0,
-            "video_error_frames": 0
+                "input": str_name,  # Original stream name
+                "duration": 60,
+                "audio_frames": 00,
+                "video_frames": 00,
+                "audio_error_frames": 0,
+                "video_error_frames": 0
             }
 
         # Extract groups from regex match
@@ -236,7 +235,7 @@ class VTSTestHelperClass(utHelperClass):
         video_error_frames = int(groups[7]) if groups[7] else 0  # veYYY
         if not stream_ext:
             stream_ext = "mp4"
-        str_name = f"{self.tcid}.{stream_ext}" # Use original extension
+        str_name = f"{self.tcid}.{stream_ext}"  # Use original extension
 
         stream_info = {
             "input": str_name,  # Original stream name
@@ -250,188 +249,178 @@ class VTSTestHelperClass(utHelperClass):
         self.log.debug(f"Parsed stream {stream_name}: duration={duration}s, audio_frames={audio_frames}, video_frames={video_frames}, audio_errors={audio_error_frames}, video_errors={video_error_frames}")
         return stream_info
 
-    def generate_l4_yaml_files_for_test_case(self, test_case: dict, test_config_path: str, stream_config_path: str, stream_name: str) -> bool:
+    @staticmethod
+    def stream_entry_from_name(stream_id):
         """
-        Generates vts_l4_av_test_config.yaml and vts_l4_av_stream_config.yaml for a single test case.
-
-        Args:
-            test_case (dict): Test case data with tcid, action, and stream_name.
-            test_config_path (str): Path to output vts_l4_av_test_config.yaml.
-            stream_config_path (str): Path to output vts_l4_av_stream_config.yaml.
+        Builds an AVStreams entry from a stream file name such as
+        vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4.
+        The name is used unchanged as the file to download. The extension is removed only for parsing.
 
         Returns:
-            bool: True if generation is successful, False otherwise.
+            dict or None if the name does not follow the naming pattern.
+        """
+        ext_match = re.match(r'^(.*)\.(mp4|webm)$', stream_id)
+        if not ext_match:
+            return None
+        match = re.match(r'^(.*?)_a(\d+)_v(\d+)_(\d+)sec(_ae(\d+))?(_ve(\d+))?$', ext_match.group(1))
+        if not match:
+            return None
+        return {
+            "input": stream_id,
+            "duration": int(match.group(4)),
+            "audio_frames": int(match.group(2)),
+            "video_frames": int(match.group(3)),
+            "audio_error_frames": int(match.group(6)) if match.group(6) else 0,
+            "video_error_frames": int(match.group(8)) if match.group(8) else 0,
+        }
+
+    @staticmethod
+    def stream_id_from_name(stream_name):
+        """
+        Short id of a stream for AVStreams: the file name without extension, cut before the frame-rate
+        part, with dots replaced by underscores.
+
+        Returns:
+            str: For example vts_h264_1080p_sdr_60 for vts_h264_1080p_sdr_60.0f_BT709_....
+        """
+        stem = re.sub(r'\.(mp4|webm)$', '', stream_name)
+        return re.split(r'\.\d+f_', stem)[0].replace('.', '_')
+
+    def read_test_selection(self):
+        """
+        Reads the test selection without writing any file: the AVModule settings, the actions and the
+        use cases. Configuration files are generated per test case, not here.
+
+        Returns:
+            tuple or None: (module, actions, use_cases) on success, None on error.
+                module (dict): the AVModule mapping of vts_l4_test_info.yaml.
+                actions (dict): action id to scenario file name.
+                use_cases (list): {"name", "source", "module", "entries"} in configuration order.
+                    entries is a list of {"tcid", "action", "stream", "raw"}.
         """
         try:
-            # Read L4 input YAML to get stream_download_path, input_streams_path, player
-            if not os.path.exists(self.l4_yaml_path):
-                self.log.error(f"L4 input YAML file {self.l4_yaml_path} does not exist")
-                return False
-
             with open(self.l4_yaml_path, 'r') as f:
-                data = yaml.safe_load(f)
-
-            av_module = data.get("AVModule", {})
-            stream_download_path = av_module.get("stream_download_path")
-            input_streams_path = av_module.get("input_streams_path")
-            player = av_module.get("player")
-
-            self.tcid = test_case.get("tcid")
-            action = test_case.get("action")
-            # Get original stream name with extension
-            original_stream_name = test_case.get("stream_name")
-
-            # Create stream_name without tcid extension for YAML key
-            stream_ext = self.get_stream_extension(stream_name)
-            stream_name = [f"{self.tcid}_{stream_ext}"]
-            #stream_name = test_case.get("stream_name")
-
-
-            # Map action to test case name
-            action_to_test_case = {
-                "normal_play": "NormalPlay",
-                "trick_play": "playBackWithTrickModes",
-                "audio_switch": "AudioTrackSwitch",
-                "video_switch": "VideoTrackSwitch"
-            }
-            test_case_name = action_to_test_case.get(action, action)
-
-            # Generate vts_l4_av_test_config.yaml
-            test_config = {
-                "AVModule": {
-                    "stream_download_path": stream_download_path,
-                    "input_streams_path": input_streams_path,
-                    "player": player,
-                    "userChoice": self.cpe.get("playback_manual_verification", 1) == 1,  # Convert to boolean: 1->true, 0->false
-                    "L4": {
-                        test_case_name: {
-                            "controls": {
-                                "delay_between_play": 100
-                            },
-                            "streams": stream_name # Use stream_name without tcid extension for YAML key
-                        }
-                    }
-                }
-            }
-            # Generate vts_l4_av_stream_config.yaml
-            stream_info = self.parse_stream_name(original_stream_name, self.tcid)
-
-            if test_case_name == "NormalPlay" or test_case_name == "AudioTrackSwitch" or test_case_name == "VideoTrackSwitch":
-                test_config["AVModule"]["L4"][test_case_name]["controls"]["trick_modes"] = [
-                    {"action": "play", "duration": stream_info["duration"]}
-                ]
-            elif test_case_name == "playBackWithTrickModes":
-                test_config["AVModule"]["L4"][test_case_name]["controls"]["trick_modes"] = [
-                    {"action": "play", "duration": 20},
-                    {"action": "seek", "duration": 20, "position": 30},
-                    {"action": "trick_mode", "duration": 20, "speed": 2.0},
-                    {"action": "play", "duration": 20, "speed": 1.0},
-                    {"action": "trick_mode", "duration": 20, "speed": 0.5},
-                    {"action": "seek", "duration": 20, "position": -60},
-                    {"action": "trick_mode", "duration": 20, "speed": 8.0},
-                    {"action": "seek", "duration": 20, "position": -120},
-                    {"action": "trick_mode", "duration": 20, "speed": 4.0},
-                    {"action": "seek", "duration": 20, "position": 200},
-                    {"action": "trick_mode", "duration": 20, "speed": 2.0},
-                    {"action": "play", "duration": 20, "speed": 1.0},
-                    {"action": "seek", "duration": 30, "position": 570},
-                    {"action": "play", "duration": 30, "speed": 1.0}
-                ]
-
-            # Generate vts_l4_av_stream_config.yaml
-            stream_config = {
-                "AVStreams": {
-                    f"{self.tcid}_{stream_ext}": self.parse_stream_name(original_stream_name, self.tcid)
-                }
-            }
-
-            # Add include_0 entry
-            test_config["include_0"] = "av_test_configurations/vts_l4_av_stream_config.yaml"
-            # Write vts_l4_av_test_config.yaml
-            # with open(test_config_path, 'w') as f:
-            #     yaml.safe_dump(test_config, f, default_flow_style=False)
-            file_data = '''stream_config_files:
-  - path: av_test_configurations/vts_l4_av_stream_config.yaml
-
-AVModule:
-  input_streams_path: "share/video-inputs"
-  stream_download_path: "http://<stream server>/streams"   # the stream server URL for your lab
-  scenario_dir: "scenarios"
-  # Device path. The host copies each use-case file here before its test (source: host/tests/TestCases/streams_config).
-  streams_config_dir: "av_test_configurations/streams_config"
-  player: "gstreamer"
-  userChoice: true
-  # Action of a test entry -> GstValidate scenario file in scenario_dir. Scenario status: scenarios/README.md.
-  actions:
-    - id: normal_play
-      scenario: "NormalPlayback.scenario"'''
-            with open(test_config_path, "w") as file:
-                file.write(file_data)
-
-            # Write vts_l4_av_stream_config.yaml
-            with open(stream_config_path, 'w') as f:
-                yaml.safe_dump(stream_config, f, default_flow_style=False)
-
-            self.log.info(f"Generated {test_config_path} and {stream_config_path} for TCID: {self.tcid}")
-            return True
+                module = (yaml.safe_load(f) or {}).get("AVModule") or {}
+            actions = {a.get("id"): a.get("scenario") for a in (module.get("actions") or [])}
+            if not actions:
+                self.log.error("AVModule.actions in vts_l4_test_info.yaml is empty")
+                return None
+            include_keys = sorted((k for k in module if re.fullmatch(r"include_\d+", k)),
+                                  key=lambda k: int(k.split("_")[1]))
+            use_cases = []
+            for key in include_keys:
+                source = os.path.join(os.path.dirname(self.l4_yaml_path), module[key])
+                name = os.path.splitext(os.path.basename(source))[0]
+                with open(source, 'r') as f:
+                    use_case = (yaml.safe_load(f) or {}).get("AVModule") or {}
+                if use_case.get("name") != name:
+                    self.log.error(f"{source} must set AVModule.name to {name}, got {use_case.get('name')}")
+                    return None
+                entries = []
+                for item in (use_case.get("L4Test") or []):
+                    item = item or {}
+                    tcid, action, stream = item.get("tcid"), item.get("action"), item.get("stream_name")
+                    if not (tcid and action and stream):
+                        self.log.error(f"{name}: L4Test entry needs tcid, action and stream_name: {item}")
+                        return None
+                    if action not in actions:
+                        self.log.error(f"{name} {tcid}: action '{action}' is not in AVModule.actions "
+                                       f"of vts_l4_test_info.yaml")
+                        return None
+                    entries.append({"tcid": tcid, "action": action, "stream": stream, "raw": item})
+                if not entries:
+                    self.log.error(f"{name} has no uncommented L4Test entries")
+                    return None
+                use_cases.append({"name": name, "source": source, "module": use_case, "entries": entries})
         except Exception as e:
-            self.log.error(f"Failed to generate L4 YAML files for TCID {self.tcid}: {str(e)}")
-            return False
+            self.log.error(f"Failed to read L4 test selection or streams_config: {e}")
+            return None
+        return module, actions, use_cases
 
-    def copy_yaml_and_stream(self, test_config_path: str, stream_config_path: str, stream_name: str, tcid: str):
+    def generate_l4_yaml_files_for_test_case(self, module: dict, actions: dict, use_case: dict,
+                                             test_case: dict, test_config_path: str,
+                                             stream_config_path: str, use_case_path: str) -> bool:
         """
-        Copies the generated YAML files and the stream file to the DUT.
+        Generates the configuration files of one test case: the global AV test configuration, the
+        stream configuration for its stream, and a use-case file that holds only its entry.
 
         Args:
-            test_config_path (str): Path to vts_l4_av_test_config.yaml.
-            stream_config_path (str): Path to vts_l4_av_stream_config.yaml.
-            stream_name (str): Original stream name (e.g., "vts_h264_1440p_...").
-            tcid (str): Test case ID for the target stream name (e.g., "VTS_L4_H264_AAC1001").
+            module (dict): The AVModule mapping of vts_l4_test_info.yaml.
+            actions (dict): Action id to scenario file name.
+            use_case (dict): One use case from read_test_selection.
+            test_case (dict): The entry to generate for: tcid, action, stream and raw.
+            test_config_path (str): Output path of vts_l4_av_test_config.yaml.
+            stream_config_path (str): Output path of vts_l4_av_stream_config.yaml.
+            use_case_path (str): Output path of the single-entry use-case file.
 
         Returns:
-            bool: True if copying is successful, False otherwise.
+            bool: True if all three files were written, False otherwise.
         """
         try:
-            # Copy YAML files to target_workspace
-            target_test_config = os.path.join(self.target_workspace,self.test_config_path).replace("\\", "/")
-            target_stream_config = os.path.join(self.target_workspace,self.test_config_path).replace("\\", "/")
+            stream_name = test_case["stream"]
+            parsed = self.stream_entry_from_name(stream_name)
+            if parsed is None:
+                self.log.error(f"{test_case['tcid']}: stream {stream_name} does not match the naming pattern")
+                return False
+            stream_id = self.stream_id_from_name(stream_name)
 
-            print("*"*20)
-            print(f"{test_config_path = }")
-            print(f"{stream_config_path = }")
-            print(f"{target_test_config = }")
-            print(f"{target_stream_config = }")
-            print("*"*20)
-            self.utilities.sftpCopy(self.hal_sessions[0], test_config_path, target_test_config)
-            self.utilities.sftpCopy(self.hal_sessions[0], stream_config_path, target_stream_config)
-            self.log.info(f"Copied {test_config_path} to {target_test_config}")
-            self.log.info(f"Copied {stream_config_path} to {target_stream_config}")
+            header = ("# Generated by vts_l4_test_og.py from vts_l4_test_info.yaml and streams_config/. "
+                      "Do not edit.\n")
+            module_out = {k: v for k, v in module.items()
+                          if not re.fullmatch(r"include_\d+", k) and k != "actions"}
+            module_out.update({
+                "streams_config_dir": "av_test_configurations/streams_config",
+                "userChoice": self.cpe.get("playback_manual_verification", 1) == 1,
+                "actions": [{"id": k, "scenario": v} for k, v in actions.items()],
+            })
+            test_config = {
+                "AVModule": module_out,
+                "stream_config_files": [{"path": "av_test_configurations/vts_l4_av_stream_config.yaml"}],
+            }
+            stream_config = {"AVStreams": [{"id": stream_id, **parsed}]}
+            single = {"AVModule": {**use_case["module"], "L4Test": [test_case["raw"]]}}
 
-            # Copy stream file to input_streams_path
-            stream_url = os.path.join(self.stream_download_url, stream_name.lstrip("/"))
-            print(f"{stream_url = }")
-            print(f"{stream_name = }")
-            print(f"{self.download_path = }")
-            print(f"{self.rack_device = }")
-            print(f"{self.tcid = }")
-            
-            stream_ext = self.get_stream_extension(stream_name)
-            target_stream_path = os.path.join(self.download_path, f"{self.tcid}.{stream_ext}").replace("\\", "/")
-            print(f"{target_stream_path = }")
-            self.downloadToDevice([stream_url], self.download_path, self.rack_device, True)
-            str_name = os.path.basename(stream_name)
-            cmd = f"mv {self.download_path}{str_name} {target_stream_path}"
-            self.writeCommands(cmd,self.hal_sessions[0])
-            self.test_streams.append(target_stream_path)
-            self.log.info(f"Copied stream {stream_name} to {target_stream_path}")
-
+            outputs = ((test_config_path, test_config),
+                       (stream_config_path, stream_config),
+                       (use_case_path, single))
+            for path, content in outputs:
+                with open(path, 'w') as f:
+                    f.write(header + yaml.safe_dump(content, sort_keys=False))
+            self.log.info(f"Generated {test_config_path}, {stream_config_path} and {use_case_path} "
+                          f"for TCID: {test_case['tcid']}")
             return True
         except Exception as e:
-            self.log.error(f"Failed to copy YAML files or stream for TCID {tcid}: {str(e)}")
-            # exit(0)
+            self.log.error(f"Failed to generate L4 YAML files for TCID {test_case.get('tcid')}: {e}")
             return False
 
-    #TODO: Current version supports only manual verification.
+    def copy_yaml_and_stream(self, test_config_path: str, stream_config_path: str, use_case_path: str,
+                             stream_name: str, tcid: str, use_case_name: str) -> bool:
+        """
+        Copies the configuration files, the use-case file and the stream of one test case to the DUT.
+
+        Args:
+            test_config_path (str): Local path of vts_l4_av_test_config.yaml.
+            stream_config_path (str): Local path of vts_l4_av_stream_config.yaml.
+            use_case_path (str): Local path of the single-entry use-case file.
+            stream_name (str): Stream file name as written in the use-case file.
+            tcid (str): Test case ID, for log messages.
+            use_case_name (str): Use case name, which is also the use-case file name.
+
+        Returns:
+            bool: True if everything was copied, False otherwise.
+        """
+        try:
+            self.utilities.sftpCopy(self.hal_sessions[0], test_config_path, self.test_config_path)
+            self.utilities.sftpCopy(self.hal_sessions[0], stream_config_path, self.test_config_path)
+            self.utilities.sftpCopy(self.hal_sessions[0], use_case_path,
+                                    f"{self.test_config_path}/streams_config")
+            self.log.info(f"Copied configuration files and {use_case_name}.yaml for TCID {tcid}")
+        except Exception as e:
+            self.log.error(f"Failed to copy configuration files for TCID {tcid}: {e}")
+            return False
+        return self.download_streams_from_list([stream_name])
+
+    # TODO: Current version supports only manual verification.
     def testVerifyAVPlayback(self, manual=False):
         """
         Verifies whether video is being AV playback is fine without artifacts or not.
@@ -445,8 +434,8 @@ AVModule:
         """
         if manual == True:
             return self.testUserResponse.getUserYN("Is AV playback is fine without artifacts (Y/N):")
-        else :
-            #TODO: Add automation verification methods
+        else:
+            # TODO: Add automation verification methods
             return False
 
     def copy_binaries(self):
@@ -474,7 +463,6 @@ AVModule:
                 self.copied_binaries.append(os.path.join(self.target_workspace, os.path.basename(artifact_path)))
                 self.log.info(f"Copied {artifact_path} to {self.target_workspace}")
                 self.utilities.change_directory(self.hal_sessions[0], self.target_workspace)
-
 
                 # Extract if the artifact is a tar.gz file
                 self.utilities.untar(self.hal_sessions[0], os.path.basename(artifact_path), self.target_workspace)
@@ -647,8 +635,8 @@ AVModule:
         Returns:
             bool: True if cleanup is successful, False otherwise.
         """
-        #self.log.testStart(self.test_name, self.tcid)
+        # self.log.testStart(self.test_name, self.tcid)
         self.test_clean_all_assets()
         self.clean_binaries()
-        #self.log.testResult(f'{self.test_name} Finished')
+        # self.log.testResult(f'{self.test_name} Finished')
         return True
