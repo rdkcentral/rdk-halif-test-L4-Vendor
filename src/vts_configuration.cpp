@@ -51,18 +51,8 @@ L4Configuration ConfigurationLayer::load(const std::string& path)
 
     L4Configuration configuration;
     configuration.platform = requiredString(document.get(), "platform");
-    configuration.sourceElement = requiredString(document.get(), "elements.source_element");
-    configuration.decoderElement = requiredString(document.get(), "elements.decoder_element");
-    configuration.scenarioSourceElement = requiredString(document.get(), "elements.scenario_source_element");
-    configuration.mp4DemuxElement = requiredString(document.get(), "elements.mp4_demux_element");
-    configuration.tsDemuxElement = requiredString(document.get(), "elements.ts_demux_element");
-    configuration.mp4DemuxLink = requiredString(document.get(), "elements.mp4_demux_link");
-    configuration.tsDemuxLink = requiredString(document.get(), "elements.ts_demux_link");
-    configuration.videoConvertElement = requiredString(document.get(), "elements.video_convert_element");
     configuration.audioSink = requiredString(document.get(), "elements.audio_sink");
     configuration.videoSink = requiredString(document.get(), "elements.video_sink");
-    configuration.audioFilter = requiredString(document.get(), "elements.audio_filter");
-    configuration.videoFilter = requiredString(document.get(), "elements.video_filter");
     configuration.volume = std::stod(requiredString(document.get(), "playback.volume"));
     configuration.mute = requiredString(document.get(), "playback.mute") == "true";
     configuration.frameDropThresholdPercent = std::stod(requiredString(document.get(), "verification.frame_drop_threshold_percent"));

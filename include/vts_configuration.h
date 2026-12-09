@@ -7,25 +7,12 @@
 #include <string>
 
 struct L4Configuration {
-    // Platform identity and generic playback elements.
+    // Platform identity.
     std::string platform;
-    std::string sourceElement;
-    std::string decoderElement;
 
-    // Scenario pipeline elements and dynamic-pad link hints.
-    std::string scenarioSourceElement;
-    std::string mp4DemuxElement;
-    std::string tsDemuxElement;
-    std::string mp4DemuxLink;
-    std::string tsDemuxLink;
-    std::string h264ParserElement;
-    std::string videoConvertElement;
-
-    // Playback sinks, filters, and scenario media paths.
+    // Playback sinks.
     std::string audioSink;
     std::string videoSink;
-    std::string audioFilter;
-    std::string videoFilter;
 
     // Runtime limits use seconds, frames, and milliseconds respectively.
     double volume;
