@@ -1,4 +1,27 @@
 #!/usr/bin/env bash
+#** *****************************************************************************
+# *
+# * If not stated otherwise in this file or this component's LICENSE file the
+# * following copyright and licenses apply:
+# *
+# * Copyright 2025 RDK Management
+# *
+# * Licensed under the Apache License, Version 2.0 (the "License");
+# * you may not use this file except in compliance with the License.
+# * You may obtain a copy of the License at
+# *
+# *
+# * http://www.apache.org/licenses/LICENSE-2.0
+# *
+# * Unless required by applicable law or agreed to in writing, software
+# * distributed under the License is distributed on an "AS IS" BASIS,
+# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# * See the License for the specific language governing permissions and
+# * limitations under the License.
+# *
+#** ******************************************************************************
+
+
 # Cross-compile l4-rdk-audio-video for the 32-bit ARM target (armv7vet2hf) with the RDK toolchain.
 # Follows the "For ARM target" steps of rdk-halif-aidl-unified-vts: source the RDK ARM SDK first,
 # then build. Run it inside the rdk-kirkstone Docker image, where the SDK lives under /opt/toolchains.
