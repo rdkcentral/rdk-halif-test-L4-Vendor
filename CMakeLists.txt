@@ -54,7 +54,7 @@ target_include_directories(ut_core PUBLIC
 	${GMOCK_INCLUDE_DIR}
 )
 target_include_directories(ut_core PRIVATE ${LIBFYAML_INCLUDE_DIRS})
-target_link_directories(ut_core PRIVATE ${LIBFYAML_LIBRARY_DIRS})
+target_link_directories(ut_core PUBLIC ${LIBFYAML_LIBRARY_DIRS})
 target_link_libraries(ut_core PUBLIC
 	${GMOCK_LIBRARY}
 	${GTEST_LIBRARY}
