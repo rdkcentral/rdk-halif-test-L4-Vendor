@@ -9,6 +9,8 @@ This document outlines the steps to build and execute the Vendor Test Suite (VTS
   - [Setting up Docker](#setting-up-docker)
   - [Build AV VTS](#build-av-vts)
   - [Run Tests Manually](#run-tests-manually)
+  - [Setting Python environment for L4 automation test cases](#setting-python-environment-for-l4-automation-test-cases)
+  - [Running L4 Automation test cases](#running-l4-automation-test-cases)
 
 ## Acronyms, Terms and Abbreviations
 
@@ -86,9 +88,9 @@ docker image list -a
 1. Clone the Repository
 
 ```text
-git clone https://github.com/rdkcentral/l4-rdk-audio-video.git
+git clone https://github.com/rdkcentral/rdk-halif-test-L4-Vendor.git
 
-cd l4-rdk-audio-video
+cd rdk-halif-test-L4-Vendor
 
 ```
 2. Install the host tools once
@@ -115,22 +117,30 @@ Step 3 and step 4 clones UT Core and UT Control from GitHub, so the container ne
 ```bash
 docker cp <container_name>:/l4-rdk-audio-video/build-arm/device/l4-rdk-audio-video.tar.gz .
 ```
-- Extract on Target Device. Log into the target device and extract the tarball:
+1. Extract the bundle on the target device:
+  ```bash
+  ssh root@target-device
+  cd <target_dir>
+  tar -xzf l4-rdk-audio-video.tar.gz
+  mkdir -p <target_dir>/l4-rdk-audio-video/av_test_configurations/streams_config
+  exit
+  ```
+The bundle already contains `<target_dir>/l4-rdk-audio-video/share/video-inputs`; only the `streams_config` directory needs to be created.
 
-Log into the target device and extract the tarball:
-```bash
-ssh root@target-device
-cd /opt
-tar -xzf l4-rdk-audio-video.tar.gz
-```
 
-Create a temporary folder to store test results and execute script.
-```bash
-mkdir -p /tmp/l4-results
-/opt/l4-rdk-audio-video/run.sh -l /tmp/l4-results
 
-```
-The `/tmp/l4-results` directory must exist before the run. Without it, UT Core prints `Unable to open file for logging.`
+2. From the repository on the host, copy the stream files to `<target_dir>/l4-rdk-audio-video/share/video-inputs/`. Copy `vts_l4_av_test_config.yaml` and `vts_l4_av_stream_config.yaml` to `<target_dir>/l4-rdk-audio-video/av_test_configurations/`, and the use-case YAML files to `<target_dir>/l4-rdk-audio-video/av_test_configurations/streams_config/`
 
-The command runs every registered suite. 
-Exit status `0` means UT Core reported success. `1` means the run finished with a failed test. `255` means UT Core could not start (`UT_init` failed).
+
+3. Reconnect to the target device and run the test from the bundle directory:
+  ```bash
+  ssh root@target-device
+  cd <target_dir>/l4-rdk-audio-video
+  ./run.sh
+  ```
+## Setting Python environment for L4 automation test cases
+- For running the L4 test suite, a host PC with a Python environment is required.
+- Install Python Environment and Activation Scripts as detailed in [Python Installation](https://github.com/rdkcentral/ut-raft/wiki/Guide-for-Setting-up-the-Python-RAFT-Testing-Suite)
+
+## Running L4 Automation test cases
+- To run the AV Module L4 test cases follow the L4 Test Procedure document - [L4_Raft_TestProcedure.md](L4_Raft_TestProcedure.md)

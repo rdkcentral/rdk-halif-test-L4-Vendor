@@ -23,10 +23,10 @@
   - [Audio and video combined](#51-audio--video-combined)
   - [Audio Only](#52-audio-only)
   - [Video Only](#53-video-only)
-- [Adaptive Bitrate (ABR) Streaming](#60-adaptive-bitrate-resolution-switching)
+- [Adaptive Bitrate Resolution Switching](#60-adaptive-bitrate-resolution-switching)
   - [Low-to-High Bitrate](#61-low-to-high-bitrate)
   - [High-to-Low Bitrate](#62-high-to-low-bitrate)
-- [HDR Metadata Propagation](#70-metadata-propagation)
+- [Metadata Propagation](#70-metadata-propagation)
 - [Validation-Methods](#validation-methods)
   - [Validation-Pre-Conditions](#validation-pre-conditions)
   - [Additional-validation-methods](#Additional-validation-methods)
@@ -69,45 +69,57 @@ This test plan is structured around primary use cases to ensure comprehensive va
 **Purpose:**
 Validate complete decoder lifecycle, buffer processing, callback handling, flush/EOS behavior, and A/V synchronization.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AC3_1001 | Verify H.264/AC3 playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | H264 | AC3 | Continuous H.264/AC3 playback from start to EOS. | Video Caps: video/x-h264 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_H265_EAC3_1001 | Verify H.265/EAC3 playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | H265 | EAC3 | Continuous H.265/EAC3 playback from start to EOS. | Video Caps: video/x-h265 alignment=au<>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-Eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h265_1080i_sdr_60.0f_BT709_yuv420p_8M_eac3_48k_6ch_512k_a1875_v3599_60sec.mp4 |
-| VTS_L4_MPEG2_AAC_1001 | Verify MPEG/AAC playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | MPEG | AAC | Continuous MPEG2/AAC playback from start to EOS. | Video Caps: video/mpeg, mpegversion=(int)2, systemstream=(boolean)false,<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/mpeg, mpegversion=(int)4<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_mpeg2_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_256k_a2814_v3600_60sec.mp4 |
-| VTS_L4_VP9_AAC_1001 | Verify VP9/AAC playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | VP9 | AAC | Successful VP9 caps negotiation and continuous VP9/AAC playback from start to EOS. | Video Caps: video/x-VP9 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)2 | vts_vp9_1080p_sdr_60.0f_BT709_yuv420p_15M_aac_48k_2ch_512k_a2814_v3600_60sec.mp4 |
-| VTS_L4_AV1_AAC_1001 | Verify AV1/AAC playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | AV1 | AAC | Continuous AV1/AAC playback from start to EOS. | Video Caps: video/x-AV1 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30/1,<br><br>Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)2 | vts_av1_1080p_sdr_30.0f_BT709_yuv420p_10M_aac_48k_2ch_256k_a2814_v1800_60sec.mp4 |
-| VTS_L4_H264_AC3_1001_01 | Verify H264/AC3 playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | H264 | AC3 | Continuous H.264/AC3 playback from start to EOS. | Video Caps: video/x-H264 alignment=nal<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_H265_EAC3_1001_01 | Verify H265/EAC3 playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | H265 | EAC3 | Continuous H.265/EAC3 playback from start to EOS. | Video Caps: video/x-H265 alignment=nal<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h265_1080i_sdr_60.0f_BT709_yuv420p_8M_eac3_48k_6ch_512k_a1875_v3599_60sec.mp4 |
+**Test case description:** Verify complete audio and video playback of the stream, covering decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct flush/EOS processing for the whole playback session.
+
+**Expected behaviour:** Continuous playback from start to EOS, with successful caps negotiation and no decoder errors, stalls, or A/V drift.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AC3_1001 | H264 | AC3 | Video Caps: video/x-h264 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_H265_EAC3_1001 | H265 | EAC3 | Video Caps: video/x-h265 alignment=au<>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-Eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h265_1080i_sdr_60.0f_BT709_yuv420p_8M_eac3_48k_6ch_512k_a1875_v3599_60sec.mp4 |
+| VTS_L4_MPEG2_AAC_1001 | MPEG | AAC | Video Caps: video/mpeg, mpegversion=(int)2, systemstream=(boolean)false,<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/mpeg, mpegversion=(int)4<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_mpeg2_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_256k_a2814_v3600_60sec.mp4 |
+| VTS_L4_VP9_AAC_1001 | VP9 | AAC | Video Caps: video/x-VP9 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)2 | vts_vp9_1080p_sdr_60.0f_BT709_yuv420p_15M_aac_48k_2ch_512k_a2814_v3600_60sec.mp4 |
+| VTS_L4_AV1_AAC_1001 | AV1 | AAC | Video Caps: video/x-AV1 alignment=au <br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30/1,<br><br>Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)2 | vts_av1_1080p_sdr_30.0f_BT709_yuv420p_10M_aac_48k_2ch_256k_a2814_v1800_60sec.mp4 |
+| VTS_L4_H264_AC3_1001_01 | H264 | AC3 | Video Caps: video/x-H264 alignment=nal<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_8M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_H265_EAC3_1001_01 | H265 | EAC3 | Video Caps: video/x-H265 alignment=nal<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1,<br><br>Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br> channels=(int)6 | vts_h265_1080i_sdr_60.0f_BT709_yuv420p_8M_eac3_48k_6ch_512k_a1875_v3599_60sec.mp4 |
 
 ### 1.2 Audio Only
 
 **Purpose:**
 Validate audio-only decoder lifecycle, buffer queueing, flush/EOS handling, and state transitions across multiple audio codecs and sample rates.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1201 | Verify AAC playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | NA | AAC | Continuous AAC audio playback from start to EOS. | Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)11025,<br> channels=(int)2 | vts_aac_11.025k_2ch_64k_a647_v0_60sec.mp4 |
-| VTS_L4_AC3_1201 | Verify AC3 playback by validating buffer flow, callback handling, and correct EOS processing throughout the playback session in passthru | NA | AC3 | Continuous AC3 audio playback from start to EOS. | Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)2 | vts_ac3_32k_2ch_128k_a1250_v0_60sec.mp4 |
-| VTS_L4_EAC3_1201 | Verify EAC3 playback by validating buffer flow, callback handling, and correct EOS processing throughout the playback session in passthru mode | NA | EAC3 | Continuous EAC3 audio playback from start to EOS. | Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)3 | vts_eac3_32k_3ch_128k_a1250_v0_60sec.mp4 |
-| VTS_L4_EAC3_ATMOS_1201 | Verify EAC3 Atmos playback by validating buffer flow, callback handling, and correct EOS processing throughout the playback session in passthru mode | NA | EAC3 with Atmos | Continuous EAC3 Atmos audio playback from start to EOS. | Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)2 | vts_eac3_atmos_32k_2ch_128k_a1250_v0_60sec.mp4 |
-| VTS_L4_PCM_1201 | Verify PCM audio playback by validating buffer flow, callback handling, and correct EOS processing throughout the playback session. | NA | PCM | Continuous PCM audio playback from start to EOS. | Audio Caps: audio/x-raw<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_pcm_44.1k_2ch_a2584_v0_60sec.mp4 |
-| VTS_L4_OPUS_1201 | Verify Opus playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | NA | Opus | Continuous Opus audio playback from start to EOS. | Audio Caps: audio/x-opus<br>framed=(boolean)true,<br>rate=(int)12000,<br> channels=(int)2 | vts_opus_12k_2ch_128k_a3001_v0_61sec.webm |
-| VTS_L4_VORBIS_1201 | Verify Vorbis playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | NA | Vorbis | Continuous Vorbis audio playback from start to EOS. | Audio Caps: audio/x-vorbis<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_vorbis_44.1k_2ch_128k_a2586_v0_61sec.webm |
-| VTS_L4_FLAC_1201 | Verify FLAC playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | NA | FLAC | Continuous FLAC audio playback from start to EOS. | Audio Caps: audio/x-flac<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_flac_44.1k_2ch_a575_v0_60sec.mp4 |
-| VTS_L4_MP3_1201 | Verify MP3 playback by validating decoder lifecycle, buffer flow, A/V synchronization, callback handling, and correct EOS processing throughout the playback session. | NA | MP3 | Continuous MP3 audio playback from start to EOS. | Audio Caps: audio/x-mp3<br>framed=(boolean)true,<br>rate=(int)16000,<br> channels=(int)2 | vts_mp3_16k_2ch_128k_a1669_v0_60sec.mp4 |
+**Test case description:** Verify audio-only playback of the stream, covering decoder lifecycle, buffer flow, callback handling, and correct flush/EOS processing. Compressed audio is verified in passthrough mode where applicable.
+
+**Expected behaviour:** Continuous audio playback from start to EOS, with no underruns or decoder errors.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_AAC_1201 | NA | AAC | Audio Caps:<br>audio/x-aac<br>framed=(boolean)true,<br>rate=(int)11025,<br> channels=(int)2 | vts_aac_11.025k_2ch_64k_a647_v0_60sec.mp4 |
+| VTS_L4_AC3_1201 | NA | AC3 | Audio Caps:<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)2 | vts_ac3_32k_2ch_128k_a1250_v0_60sec.mp4 |
+| VTS_L4_EAC3_1201 | NA | EAC3 | Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)3 | vts_eac3_32k_3ch_128k_a1250_v0_60sec.mp4 |
+| VTS_L4_EAC3_ATMOS_1201 | NA | EAC3 with Atmos | Audio Caps:<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)32000,<br> channels=(int)2 | vts_eac3_atmos_32k_2ch_128k_a1250_v0_60sec.mp4 |
+| VTS_L4_PCM_1201 | NA | PCM | Audio Caps: audio/x-raw<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_pcm_44.1k_2ch_a2584_v0_60sec.mp4 |
+| VTS_L4_OPUS_1201 | NA | Opus | Audio Caps: audio/x-opus<br>framed=(boolean)true,<br>rate=(int)12000,<br> channels=(int)2 | vts_opus_12k_2ch_128k_a3001_v0_61sec.webm |
+| VTS_L4_VORBIS_1201 | NA | Vorbis | Audio Caps: audio/x-vorbis<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_vorbis_44.1k_2ch_128k_a2586_v0_61sec.webm |
+| VTS_L4_FLAC_1201 | NA | FLAC | Audio Caps: audio/x-flac<br>framed=(boolean)true,<br>rate=(int)44100,<br> channels=(int)2 | vts_flac_44.1k_2ch_a575_v0_60sec.mp4 |
+| VTS_L4_MP3_1201 | NA | MP3 | Audio Caps: audio/x-mp3<br>framed=(boolean)true,<br>rate=(int)16000,<br> channels=(int)2 | vts_mp3_16k_2ch_128k_a1669_v0_60sec.mp4 |
 
 ### 1.3 Video only
 
 **Purpose:**
 Validate video-only decode pipeline across various codecs, resolutions, and HDR modes without audio track dependencies.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_1501 | Validate H264 video-only decode pipeline ensuring successful decoder initialization, buffer processing, timestamp continuity, flushing, EOS handling, and state transitions without dependency on audio streams. | H.264 | NA | Continuous H.264 video playback from start to EOS. | Video Caps: video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1, | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
-| VTS_L4_HEVC_1501 | Validate 4K HDR video-only decoding by verifying decoder lifecycle, frame decode integrity, HDR metadata propagation, buffer flow, flushing, EOS handling, and state transitions | H.265 | NA | Continuous 4K HDR video playback from start to EOS. | Video Caps: video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1, | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
-| VTS_L4_HEVC_1502 | Validate H.265 video-only decoding at low bitrates, ensuring robust decoder operation, buffer handling, timestamp continuity, EOS processing, and state transitions without audio track dependencies. | H.265 | NA | Continuous H.265 video playback from start to EOS. | Video Caps: video/x-h265<br>alignment=au<br>width=(int)1920<br>height=(int)1080,<br>framerate=(fraction)60/1, | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
-| VTS_L4_VP9_1501 | Validate WebM video-only decoding, including 4K content processing, by verifying successful codec negotiation, decoder initialization, frame decoding, buffer flow, flushing, EOS handling, and state transitions without dependency on audio tracks. | VP9 | NA | Continuous VP9 video playback from start to EOS. | Video Caps: video/x-vp9<br>alignment=au<br>width=(int)3840<br>height=(int)2160,<br>framerate=(fraction)60/1, | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
-| VTS_L4_AV1_1501 | Validate AV1 video-only decoding for 4K HDR content in YUV420P format by verifying codec negotiation, decoder initialization, HDR metadata handling, frame decoding, timestamp continuity, buffer flow, flush/EOS behavior, and state transitions without audio track dependencies. | AV1 | NA | Continuous AV1 video playback from start to EOS. | Video Caps: video/x-AV1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1, | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
+**Test case description:** Verify video-only decoding of the stream, covering decoder initialization, buffer processing, timestamp continuity, flushing, EOS handling, and state transitions, without any audio dependency. HDR metadata is checked where the stream carries it.
+
+**Expected behaviour:** Continuous video playback from start to EOS, with no audio track dependency and HDR metadata preserved where signalled.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_1501 | H.264 | NA | Video Caps: video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1, | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
+| VTS_L4_HEVC_1501 | H.265 | NA | Video Caps: video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1, | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
+| VTS_L4_HEVC_1502 | H.265 | NA | Video Caps: video/x-h265<br>alignment=au<br>width=(int)1920<br>height=(int)1080,<br>framerate=(fraction)60/1, | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
+| VTS_L4_VP9_1501 | VP9 | NA | Video Caps: video/x-vp9<br>alignment=au<br>width=(int)3840<br>height=(int)2160,<br>framerate=(fraction)60/1, | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
+| VTS_L4_AV1_1501 | AV1 | NA | Video Caps: video/x-AV1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1, | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
 
 ## 2.0 Pause_Resume
 
@@ -116,37 +128,49 @@ Validate video-only decode pipeline across various codecs, resolutions, and HDR 
 **Purpose:**
 Validate the combined audio+video pause/resume pipeline for decoder continuity, frame flow, buffer management, callback reporting, and A/V sync during deliberate pause and resume transitions.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_7001 | Verify H.264/AAC playback can be paused and resumed successfully | H.264 (SDR, 8-bit 4:2:0) | AAC (6-ch) | AV	Playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-h264, alignment=au, stream-format=avc, width=1920, height=1080, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/mpeg, mpegversion=4, stream-format=raw, rate=48000, channels=6<br><br>Audio Caps (decoded, audiosink pad):<br>audio/x-raw, format=F32LE, rate=48000, channels=6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_H264_AC3_7001 | Verify interlaced H.264/AC3 playback can be paused and resumed successfully | H.264 (1080i interlaced, SDR) | AC3 (5.1 layout, 6-ch) | AV	Playback resumes from the paused position after the pause interval, with interlace mode and field order remaining unchanged after resume. | Video Caps:<br>video/x-h264, alignment=au, interlace-mode=interleaved, width=1920, height=1080, framerate=(fraction)30000/1001<br><br>Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
-| VTS_L4_H265_EAC3_7001 | Verify 4K HDR10 H.265/EAC3 playback can be paused and resumed successfully | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | AV	Playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-h265, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
-| VTS_L4_VP9_OPUS_7001 | Verify 4K VP9/OPUS WebM playback can be paused and resumed successfully | VP9 (4K, SDR) | OPUS (8-ch) | AV	Playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-opus, rate=48000, channels=8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
-| VTS_L4_AV1_AC3_7001 | Verify 4K HLG AV1/AC3 playback can be paused and resumed successfully | AV1 (4K, HLG) | AC3 (5.1 layout, 6-ch) | AV	Playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-av1, profile=0, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+**Test case description:** Verify that combined audio and video playback can be paused and resumed, covering decoder continuity, frame flow, buffer management, callback reporting, and A/V synchronization across the pause and resume transitions. Interlace mode and HDR metadata are checked to remain unchanged where signalled.
+
+**Expected behaviour:** Playback resumes from the paused position after the pause interval, with A/V synchronization maintained and stream properties unchanged.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_7001 | H.264 (SDR, 8-bit 4:2:0) | AAC (6-ch) | Video Caps:<br>video/x-h264, alignment=au, stream-format=avc, width=1920, height=1080, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/mpeg, mpegversion=4, stream-format=raw, rate=48000, channels=6<br><br>Audio Caps (decoded, audiosink pad):<br>audio/x-raw, format=F32LE, rate=48000, channels=6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
+| VTS_L4_H264_AC3_7001 | H.264 (1080i interlaced, SDR) | AC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h264, alignment=au, interlace-mode=interleaved, width=1920, height=1080, framerate=(fraction)30000/1001<br><br>Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
+| VTS_L4_H265_EAC3_7001 | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+| VTS_L4_VP9_OPUS_7001 | VP9 (4K, SDR) | OPUS (8-ch) | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-opus, rate=48000, channels=8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
+| VTS_L4_AV1_AC3_7001 | AV1 (4K, HLG) | AC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-av1, profile=0, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
 
 ### 2.2 Audio Only
 
 **Purpose:**
 Validate audio-only pause/resume playback for decoder lifecycle, EOS handling, sample continuity, underrun detection, and buffer stability while pausing and resuming playback.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1301 | Verify AAC audio-only playback can be paused and resumed successfully | N/A | AAC (6-ch) | Audio playback resumes from the paused position after the pause interval. | Audio Caps:<br>audio/mpeg, mpegversion=4, stream-format=raw, rate=48000, channels=6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
-| VTS_L4_AC3_1301 | Verify AC3 audio-only playback can be paused and resumed successfully | N/A | AC3 (5.1 layout, 6-ch) | Audio playback resumes from the paused position after the pause interval. | Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
-| VTS_L4_EAC3_1301 | Verify EAC3 audio-only playback can be paused and resumed successfully | N/A | EAC3 (5.1 layout, 6-ch) | Audio playback resumes from the paused position after the pause interval. | Audio Caps:<br>audio/x-eac3, rate=48000, channels=6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+**Test case description:** Verify that audio-only playback can be paused and resumed, covering decoder lifecycle, EOS handling, sample continuity, underrun detection, and buffer stability.
+
+**Expected behaviour:** Audio playback resumes from the paused position after the pause interval, with no underruns or sample discontinuity.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_AAC_1301 | N/A | AAC (6-ch) | Audio Caps:<br>audio/mpeg, mpegversion=4, stream-format=raw, rate=48000, channels=6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AC3_1301 | N/A | AC3 (5.1 layout, 6-ch) | Audio Caps:<br>audio/x-ac3, rate=48000, channels=6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+| VTS_L4_EAC3_1301 | N/A | EAC3 (5.1 layout, 6-ch) | Audio Caps:<br>audio/x-eac3, rate=48000, channels=6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
 
 ### 2.3 Video Only
 
 **Purpose:**
 Validate video-only pause/resume playback for decoder initialization, frame continuity, render order, buffer health, and playback stability without any audio dependency.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_1601 | Verify H.264 1080p60 SDR video-only playback can be paused and resumed successfully | H.264 (1080p, SDR) | N/A | Video playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-h264, alignment=au, stream-format=avc, width=1920, height=1080, framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
-| VTS_L4_HEVC_1601 | Verify H.265 4K24 HDR10 video-only playback can be paused and resumed successfully | H.265 (HEVC, 4K HDR10, Main10) | N/A | Playback resumes from the paused position after the pause interval, with HDR10 metadata remaining unchanged after resume. | Video Caps:<br>video/x-h265, profile=main10, alignment=au, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
-| VTS_L4_HEVC_1602 | Verify H.265 1080p60 SDR video-only playback can be paused and resumed successfully | H.265 (HEVC, 1080p, SDR) | N/A | Video playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-h265, alignment=au, stream-format=hvc1, width=1920, height=1080, framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
-| VTS_L4_VP9_1601 | Verify VP9 4K60 SDR (WebM) video-only playback can be paused and resumed successfully | VP9 (4K, SDR) | N/A | Video playback resumes from the paused position after the pause interval. | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
-| VTS_L4_AV1_1601 | Verify AV1 4K60 HDR10 video-only playback can be paused and resumed successfully | AV1 (4K, HDR10) | N/A | Playback resumes from the paused position after the pause interval, with HDR10 metadata remaining unchanged after resume. | Video Caps:<br>video/x-av1, profile=0, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
+**Test case description:** Verify that video-only playback can be paused and resumed, covering decoder initialization, frame continuity, render order, buffer health, and playback stability, without any audio dependency. HDR metadata is checked to remain unchanged after resume where signalled.
+
+**Expected behaviour:** Video playback resumes from the paused position after the pause interval, with frame continuity and HDR metadata unchanged where signalled.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_1601 | H.264 (1080p, SDR) | N/A | Video Caps:<br>video/x-h264, alignment=au, stream-format=avc, width=1920, height=1080, framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
+| VTS_L4_HEVC_1601 | H.265 (HEVC, 4K HDR10, Main10) | N/A | Video Caps:<br>video/x-h265, profile=main10, alignment=au, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
+| VTS_L4_HEVC_1602 | H.265 (HEVC, 1080p, SDR) | N/A | Video Caps:<br>video/x-h265, alignment=au, stream-format=hvc1, width=1920, height=1080, framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
+| VTS_L4_VP9_1601 | VP9 (4K, SDR) | N/A | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
+| VTS_L4_AV1_1601 | AV1 (4K, HDR10) | N/A | Video Caps:<br>video/x-av1, profile=0, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
 
 ## 3.0 Trick Modes (Fast-Forward & Rewind)
 
@@ -155,37 +179,49 @@ Validate video-only pause/resume playback for decoder initialization, frame cont
 **Purpose:**
 Validate the combined audio+video trick-mode pipeline for decoder continuity, frame flow, buffer management, callback reporting, and A/V sync during fast-forward and rewind playback.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_7001_01 | Verify H.264/AAC playback can play in fast-forward and rewind modes successfully | H.264 | AAC | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_H264_AC3_7001_01 | Verify H.264/AC3 playback can play in fast-forward and rewind modes successfully | H.264 | AC3 | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h264<br>alignment=au<br>interlace=true<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
-| VTS_L4_H265_EAC3_7001_01 | Verify H.265/EAC3 playback can play in fast-forward and rewind modes successfully | H.265 | EAC3 | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=smpte2084<br><br>Audio Caps:<br>audio/x-eac3<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
-| VTS_L4_VP9_OPUS_7001_01 | Verify VP9/OPUS playback can play in fast-forward and rewind modes successfully | VP9 | OPUS | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-vp9<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
-| VTS_L4_AV1_AC3_7001_01 | Verify AV1/AC3 playback can play in fast-forward and rewind modes successfully | AV1 | AC3 | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-av1<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=hlg<br><br>Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+**Test case description:** Verify combined audio and video playback in fast-forward and rewind modes, covering decoder continuity, frame flow, buffer management, callback reporting, and A/V synchronization during trick play.
+
+**Expected behaviour:** Playback operates at the requested rate and returns correctly to normal playback.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_7001_01 | H.264 | AAC | Video Caps:<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
+| VTS_L4_H264_AC3_7001_01 | H.264 | AC3 | Video Caps:<br>video/x-h264<br>alignment=au<br>interlace=true<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
+| VTS_L4_H265_EAC3_7001_01 | H.265 | EAC3 | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=smpte2084<br><br>Audio Caps:<br>audio/x-eac3<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+| VTS_L4_VP9_OPUS_7001_01 | VP9 | OPUS | Video Caps:<br>video/x-vp9<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>Audio Caps:<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
+| VTS_L4_AV1_AC3_7001_01 | AV1 | AC3 | Video Caps:<br>video/x-av1<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=hlg<br><br>Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
 
 ### 3.2 Audio Only
 
 **Purpose:**
 Validate audio-only trick-mode playback for decoder lifecycle, EOS handling, sample continuity, underrun detection, and buffer stability while switching between fast-forward and rewind.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1301_01 | Verify AAC audio playback can play in fast-forward and rewind modes successfully | N/A | AAC | Playback operates at the requested rate and returns correctly to normal playback. | Audio Caps:<br>audio/mpeg<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
-| VTS_L4_AC3_1301_01 | Verify AC3 audio playback can play in fast-forward and rewind modes successfully | N/A | AC3 | Playback operates at the requested rate and returns correctly to normal playback. | Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
-| VTS_L4_EAC3_1301_01 | Verify EAC3 audio playback can play in fast-forward and rewind modes successfully | N/A | EAC3 | Playback operates at the requested rate and returns correctly to normal playback. | Audio Caps:<br>audio/x-eac3<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+**Test case description:** Verify audio-only playback in fast-forward and rewind modes, covering decoder lifecycle, EOS handling, sample continuity, underrun detection, and buffer stability while switching between trick modes.
+
+**Expected behaviour:** Playback operates at the requested rate and returns correctly to normal playback.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_AAC_1301_01 | N/A | AAC | Audio Caps:<br>audio/mpeg<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AC3_1301_01 | N/A | AC3 | Audio Caps:<br>audio/x-ac3<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+| VTS_L4_EAC3_1301_01 | N/A | EAC3 | Audio Caps:<br>audio/x-eac3<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
 
 ### 3.3 Video Only
 
 **Purpose:**
 Validate video-only trick-mode playback for decoder initialization, frame continuity, render order, buffer health, flush/EOS handling, and reverse/forward playback stability without any audio dependency.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_1601_01 | Verify H.264 video playback can play in fast-forward and rewind modes successfully | H.264 | N/A | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
-| VTS_L4_HEVC_1601_01 | Verify H.265 video playback can play in fast-forward and rewind modes successfully | H.265 | N/A | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1,<br>color-transfer=smpte2084 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
-| VTS_L4_HEVC_1602_01 | Verify H.265 video playback can play in fast-forward and rewind modes successfully | H.265 | N/A | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
-| VTS_L4_VP9_1601_01 | Verify VP9 video playback can play in fast-forward and rewind modes successfully | VP9 | N/A | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-vp9<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
-| VTS_L4_AV1_1601_01 | Verify AV1 video playback can play in fast-forward and rewind modes successfully | AV1 | N/A | Playback operates at the requested rate and returns correctly to normal playback. | Video Caps:<br>video/x-av1<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=smpte2084 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
+**Test case description:** Verify video-only playback in fast-forward and rewind modes, covering decoder initialization, frame continuity, render order, buffer health, flush/EOS handling, and playback stability, without any audio dependency.
+
+**Expected behaviour:** Playback operates at the requested rate and returns correctly to normal playback.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_1601_01 | H.264 | N/A | Video Caps:<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
+| VTS_L4_HEVC_1601_01 | H.265 | N/A | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1,<br>color-transfer=smpte2084 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
+| VTS_L4_HEVC_1602_01 | H.265 | N/A | Video Caps:<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
+| VTS_L4_VP9_1601_01 | VP9 | N/A | Video Caps:<br>video/x-vp9<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
+| VTS_L4_AV1_1601_01 | AV1 | N/A | Video Caps:<br>video/x-av1<br>alignment=tu<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1,<br>color-transfer=smpte2084 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
 
 ## 4.0 Forward seek
 
@@ -194,37 +230,49 @@ Validate video-only trick-mode playback for decoder initialization, frame contin
 **Purpose:**
 Validate the combined audio+video forward seek pipeline for correct seek and flush event handling, accurate landing position, decoder continuity, frame flow, buffer management, callback reporting, and A/V sync after each forward seek, through to a single EOS.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_7001_02 | Verify H.264/AAC playback can seek forward successfully | H.264 | AAC | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_H264_AC3_7001_02 | Verify H.264/AC3 interlaced (1080i) playback can seek forward successfully | H.264 | AC3 | Playback resumes from the requested seek position within the accepted tolerance, with interlace signaling remaining unchanged after resume. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
-| VTS_L4_H265_EAC3_7001_02 | Verify H.265/EAC3 HDR10 playback can seek forward successfully | H.265 | EAC3 | Playback resumes from the requested seek position within the accepted tolerance, with the HDR10 metadata (content light level, color primaries, transfer characteristics) still present and unchanged. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
-| VTS_L4_VP9_OPUS_7001_02 | Verify VP9/Opus WebM playback can seek forward successfully, with correct WebM container seek handling after each seek. | VP9 | OPUS | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
-| VTS_L4_AV1_AC3_7001_02 | Verify AV1/AC3 HLG playback can seek forward successfully | AV1 | AC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+**Test case description:** Verify that combined audio and video playback can seek forward, covering seek and flush event handling, landing position accuracy, decoder continuity, frame flow, buffer management, callback reporting, and A/V synchronization after each seek through to a single EOS. Interlace signalling and HDR metadata are checked to remain unchanged where present.
+
+**Expected behaviour:** Playback resumes from the requested seek position within the accepted tolerance, with stream properties unchanged after the seek.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_7001_02 | H.264 | AAC | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
+| VTS_L4_H264_AC3_7001_02 | H.264 | AC3 | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
+| VTS_L4_H265_EAC3_7001_02 | H.265 | EAC3 | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+| VTS_L4_VP9_OPUS_7001_02 | VP9 | OPUS | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
+| VTS_L4_AV1_AC3_7001_02 | AV1 | AC3 | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
 
 ### 4.2 Audio only
 
 **Purpose:**
 Validate the audio-only forward seek pipeline for correct seek and flush event handling, accurate landing position, clean audio resumption (no dropout, glitch, pop or repeat), buffer continuity, and callback reporting after each forward seek, through to a single EOS.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation Caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1301_02 | Verify AAC audio-only playback can seek forward successfully | N/A | AAC | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
-| VTS_L4_AC3_1301_02 | Verify AC3 audio-only playback in passthrough mode can seek forward successfully | N/A | AC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
-| VTS_L4_EAC3_1301_02 | Verify EAC3 audio-only playback can seek forward successfully | N/A | EAC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+**Test case description:** Verify that audio-only playback can seek forward, covering seek and flush event handling, landing position accuracy, clean audio resumption (no dropout, glitch, pop, or repeat), buffer continuity, and callback reporting through to a single EOS. Compressed audio is verified in passthrough mode where applicable.
+
+**Expected behaviour:** Audio resumes from the requested seek position within the accepted tolerance, with clean audio output after the seek.
+
+| TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_AAC_1301_02 | N/A | AAC | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AC3_1301_02 | N/A | AC3 | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+| VTS_L4_EAC3_1301_02 | N/A | EAC3 | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
 
 ### 4.3 Video only
 
 **Purpose:**
 Validate the video-only forward seek pipeline for correct seek and flush event handling, accurate landing position (including non-keyframe targets), a clean first rendered frame, preserved HDR10/container behaviour where applicable, frame flow, buffer management, and callback reporting after each forward seek, through to a single EOS.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation Caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_1601_02 | Verify H.264 video-only playback can seek forward successfully | H.264 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
-| VTS_L4_HEVC_1601_02 | Verify H.265 4K HDR10 video-only playback can seek forward successfully | H.265 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
-| VTS_L4_HEVC_1602_02 | Verify H.265 video-only playback can seek forward successfully | H.265 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
-| VTS_L4_VP9_1601_02 | Verify VP9 video-only playback in a WebM container can seek forward successfully | VP9 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
-| VTS_L4_AV1_1601_02 | Verify AV1 4K HDR10 video-only playback can seek forward successfully | AV1 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
+**Test case description:** Verify that video-only playback can seek forward, covering seek and flush event handling, landing position accuracy (including non-keyframe targets), a clean first rendered frame, frame flow, buffer management, and callback reporting through to a single EOS. HDR metadata and container behaviour are checked where applicable.
+
+**Expected behaviour:** Playback resumes from the requested seek position within the accepted tolerance, with a clean first rendered frame.
+
+| TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_1601_02 | H.264 | N/A | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
+| VTS_L4_HEVC_1601_02 | H.265 | N/A | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
+| VTS_L4_HEVC_1602_02 | H.265 | N/A | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
+| VTS_L4_VP9_1601_02 | VP9 | N/A | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
+| VTS_L4_AV1_1601_02 | AV1 | N/A | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
 
 ## 5.0 Backward seek
 
@@ -233,37 +281,49 @@ Validate the video-only forward seek pipeline for correct seek and flush event h
 **Purpose:**
 Validate the combined audio+video backward seek pipeline for correct seek and flush event handling, accurate landing position, decoder continuity, frame flow, buffer management, callback reporting, and A/V sync after each backward seek.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation Caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_7001_03 | Verify H.264/AAC playback can seek backward successfully | H.264 | AAC | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
-| VTS_L4_H264_AC3_7001_03 | Verify H.264/AC3 interlaced (1080i) playback can seek backward successfully | H.264 | AC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
-| VTS_L4_H265_EAC3_7001_03 | Verify H.265/EAC3 HDR10 playback can seek backward successfully | H.265 | EAC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
-| VTS_L4_VP9_OPUS_7001_03 | Verify VP9/Opus WebM playback can seek backward successfully, with correct WebM container seek handling after each seek. | VP9 | OPUS | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
-| VTS_L4_AV1_AC3_7001_03 | Verify AV1/AC3 HLG playback can seek backward successfully | AV1 | AC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+**Test case description:** Verify that combined audio and video playback can seek backward, covering seek and flush event handling, landing position accuracy, decoder continuity, frame flow, buffer management, callback reporting, and A/V synchronization after each seek.
+
+**Expected behaviour:** Playback resumes from the requested seek position within the accepted tolerance, with A/V synchronization maintained after the seek.
+
+| TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_7001_03 | H.264 | AAC | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4 |
+| VTS_L4_H264_AC3_7001_03 | H.264 | AC3 | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)30000/1001<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4 |
+| VTS_L4_H265_EAC3_7001_03 | H.265 | EAC3 | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
+| VTS_L4_VP9_OPUS_7001_03 | VP9 | OPUS | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-opus<br>rate=(int)48000,<br>channels=(int)8 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v35998_601sec.webm |
+| VTS_L4_AV1_AC3_7001_03 | AV1 | AC3 | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1<br><br>**Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 |
 
 ### 5.2 Audio only
 
 **Purpose:**
 Validate the audio-only backward seek pipeline for correct seek and flush event handling, accurate landing position, clean audio resumption (no dropout, glitch, pop or repeat), buffer continuity, and callback reporting after each backward seek, through to a single EOS.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation Caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_AAC_1301_03 | Verify AAC audio-only playback can seek backward successfully | N/A | AAC | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
-| VTS_L4_AC3_1301_03 | Verify AC3 audio-only playback in passthrough mode can seek backward successfully | N/A | AC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
-| VTS_L4_EAC3_1301_03 | Verify EAC3 audio-only playback can seek backward successfully | N/A | EAC3 | Playback resumes from the requested seek position within the accepted tolerance. | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+**Test case description:** Verify that audio-only playback can seek backward, covering seek and flush event handling, landing position accuracy, clean audio resumption (no dropout, glitch, pop, or repeat), buffer continuity, and callback reporting through to a single EOS. Compressed audio is verified in passthrough mode where applicable.
+
+**Expected behaviour:** Audio resumes from the requested seek position within the accepted tolerance, with clean audio output after the seek.
+
+| TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_AAC_1301_03 | N/A | AAC | **Audio Caps:**<br>audio/mpeg<br>mpegversion=(int)4<br>rate=(int)48000,<br>channels=(int)6 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AC3_1301_03 | N/A | AC3 | **Audio Caps:**<br>audio/x-ac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
+| VTS_L4_EAC3_1301_03 | N/A | EAC3 | **Audio Caps:**<br>audio/x-eac3<br>framed=(boolean)true,<br>rate=(int)48000,<br>channels=(int)6 | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |
 
 ### 5.3 Video only
 
 **Purpose:**
 Validate the video-only backward seek pipeline for correct seek and flush event handling, accurate landing position (including non-keyframe targets), a clean first rendered frame, preserved HDR10/container behaviour where applicable, frame flow, buffer management, and callback reporting after each backward seek, through to a single EOS.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected Behaviour | Validation Caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_1601_03 | Verify H.264 video-only playback can seek backward successfully | H.264 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
-| VTS_L4_HEVC_1601_03 | Verify H.265 4K HDR10 video-only playback can seek backward successfully | H.265 | N/A | Playback resumes from the requested seek position within the accepted tolerance, with the HDR10 metadata (content light level, color primaries) still present and unchanged. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
-| VTS_L4_HEVC_1602_03 | Verify H.265 video-only playback can seek backward successfully | H.265 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
-| VTS_L4_VP9_1601_03 | Verify VP9 video-only playback in a WebM container can seek backward successfully | VP9 | N/A | Playback resumes from the requested seek position within the accepted tolerance. | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
-| VTS_L4_AV1_1601_03 | Verify AV1 4K HDR10 video-only playback can seek backward successfully | AV1 | N/A | Playback resumes from the requested seek position within the accepted tolerance, with the HDR10 metadata (content light level, color primaries) still present and unchanged. | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
+**Test case description:** Verify that video-only playback can seek backward, covering seek and flush event handling, landing position accuracy (including non-keyframe targets), a clean first rendered frame, frame flow, buffer management, and callback reporting through to a single EOS. HDR metadata and container behaviour are checked where applicable.
+
+**Expected behaviour:** Playback resumes from the requested seek position within the accepted tolerance, with a clean first rendered frame and HDR metadata unchanged where signalled.
+
+| TC ID | Video Codec | Audio Codec | Validation Caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_1601_03 | H.264 | N/A | **Video Caps:**<br>video/x-h264<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 |
+| VTS_L4_HEVC_1601_03 | H.265 | N/A | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)24/1 | vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4 |
+| VTS_L4_HEVC_1602_03 | H.265 | N/A | **Video Caps:**<br>video/x-h265<br>alignment=au<br>width=(int)1920,<br>height=(int)1080,<br>framerate=(fraction)60/1 | vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4 |
+| VTS_L4_VP9_1601_03 | VP9 | N/A | **Video Caps:**<br>video/x-vp9<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3598_60sec.webm |
+| VTS_L4_AV1_1601_03 | AV1 | N/A | **Video Caps:**<br>video/x-av1<br>alignment=au<br>width=(int)3840,<br>height=(int)2160,<br>framerate=(fraction)60/1 | vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4 |
 
 ## 6.0 Adaptive Bitrate Resolution Switching
 
@@ -272,36 +332,49 @@ Validate the video-only backward seek pipeline for correct seek and flush event 
 **Purpose:**
 Validate the decoder lifecycle, frame pacing, scheduling health, buffer stability, timestamp continuity, and A/V synchronization while the stream switches from lower to higher quality steps under improving network conditions.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_6001_01 | Verify H.264/AAC playback can switch through the adaptive ladder from 480p to 720p to 1080p without corruption, buffer starvation, or audio-video drift. | H264 | AAC | Resolution transitions occur successfully from 480p → 720p → 1080p and playback continues at the selected representation. | Video Caps: video/x-h264 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Audio Caps: audio/mpeg, channels=(int)2, rate=(int)48000 | vts_h264_abr_multi_bitrate_sdr_BT709_yuv420p_aac_48k_2ch_256k_300sec.mp4 |
-| VTS_L4_H265_EAC3_6001_01 | Verify H.265/EAC3 playback can switch through the adaptive HDR ladder from 480p to 720p to 1080p while preserving HDR10 metadata, audio channel layout, and stable A/V sync. | H265 | EAC3 | Resolution transitions occur successfully from 480p → 720p → 1080p and playback continues at the selected representation, while preserving HDR properties. | Video Caps: video/x-h265 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1, color-transfer=smpte2084<br>Audio Caps: audio/x-eac3, channels=(int)6, rate=(int)48000 | vts_h265_abr_multi_bitrate_hdr10_BT2020_yuv420p_eac3_48k_6ch_512k_300sec.mp4 |
-| VTS_L4_VP9_OPUS_6001_01 | Verify VP9/OPUS playback can switch from 480p to 720p to 1080p in a WebM stream without keyframe issues, container parsing errors, or A/V sync loss. | VP9 | Opus | Resolution transitions occur successfully from 480p → 720p → 1080p and playback continues at the selected representation in aWebM container. | Video Caps: video/x-vp9 alignment=tu, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Video Caps: video/x-vp9 alignment=tu, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-vp9 alignment=tu, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Audio Caps: audio/x-opus, channels=(int)2, rate=(int)48000 | vts_vp9_abr_multi_bitrate_sdr_BT709_yuv420p_opus_48k_2ch_256k_300sec.webm |
+**Test case description:** Verify adaptive bitrate resolution switching from lower to higher representations, covering decoder lifecycle, frame pacing, scheduling health, buffer stability, timestamp continuity, and A/V synchronization as the stream steps up under improving network conditions. HDR metadata and audio channel layout are checked to be preserved where applicable.
+
+**Expected behaviour:** Resolution transitions occur successfully in ascending order through the adaptive ladder, and playback continues at the selected representation without corruption, buffer starvation, or A/V drift.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_6001_01 | H264 | AAC | Video Caps: video/x-h264 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Audio Caps: audio/mpeg, channels=(int)2, rate=(int)48000 | vts_h264_abr_multi_bitrate_sdr_BT709_yuv420p_aac_48k_2ch_256k_300sec.mp4 |
+| VTS_L4_H265_EAC3_6001_01 | H265 | EAC3 | Video Caps: video/x-h265 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1, color-transfer=smpte2084<br>Audio Caps: audio/x-eac3, channels=(int)6, rate=(int)48000 | vts_h265_abr_multi_bitrate_hdr10_BT2020_yuv420p_eac3_48k_6ch_512k_300sec.mp4 |
+| VTS_L4_VP9_OPUS_6001_01 | VP9 | Opus | Video Caps: video/x-vp9 alignment=tu, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Video Caps: video/x-vp9 alignment=tu, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-vp9 alignment=tu, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Audio Caps: audio/x-opus, channels=(int)2, rate=(int)48000 | vts_vp9_abr_multi_bitrate_sdr_BT709_yuv420p_opus_48k_2ch_256k_300sec.webm |
 
 ### 6.2 High-to-Low Bitrate
 
 **Purpose:**
 Validate the decoder lifecycle, frame pacing, scheduling health, buffer stability, timestamp continuity, and A/V synchronization while the stream switches from higher to lower quality steps under degrading network conditions.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_H264_AAC_6002_02 | Verify H.264/AAC playback can step down through the adaptive ladder from 2K to 1080p to 720p to 480p without buffer stalls or A/V drift. | H264 | AAC | Resolution transitions occur successfully from 2K → 1080p → 720p → 480p and playback continues at the selected representation. | Video Caps: video/x-h264 alignment=au, width=(int)2560, height=(int)1440, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Audio Caps: audio/mpeg, channels=(int)2, rate=(int)48000 | vts_h264_abr_multi_bitrate_2k_BT709_yuv420p_aac_48k_2ch_256k_300sec.mp4 |
-| VTS_L4_H265_EAC3_6002_02 | Verify H.265/EAC3 playback can step down through the adaptive HDR ladder from 2K to 1080p to 720p to 480p while preserving HDR metadata, 6-channel audio integrity, and stable synchronization. | H265 | EAC3 | Resolution transitions occur successfully from 2K → 1080p → 720p → 480p and playback continues at the selected representation, while preserving HDR properties. | Video Caps: video/x-h265 alignment=au, width=(int)2560, height=(int)1440, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1, color-transfer=smpte2084<br>Audio Caps: audio/x-eac3, channels=(int)6, rate=(int)48000 | vts_h265_abr_multi_bitrate_2k_BT709_yuv420p_eac3_48k_6ch_512k_300sec.mp4 |
+**Test case description:** Verify adaptive bitrate resolution switching from higher to lower representations, covering decoder lifecycle, frame pacing, scheduling health, buffer stability, timestamp continuity, and A/V synchronization as the stream steps down under degrading network conditions. HDR metadata and audio channel layout are checked to be preserved where applicable.
+
+**Expected behaviour:** Resolution transitions occur successfully in descending order through the adaptive ladder, and playback continues at the selected representation without buffer stalls or A/V drift.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_H264_AAC_6002_02 | H264 | AAC | Video Caps: video/x-h264 alignment=au, width=(int)2560, height=(int)1440, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1<br>Video Caps: video/x-h264 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1<br>Audio Caps: audio/mpeg, channels=(int)2, rate=(int)48000 | vts_h264_abr_multi_bitrate_2k_BT709_yuv420p_aac_48k_2ch_256k_300sec.mp4 |
+| VTS_L4_H265_EAC3_6002_02 | H265 | EAC3 | Video Caps: video/x-h265 alignment=au, width=(int)2560, height=(int)1440, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1920, height=(int)1080, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)1280, height=(int)720, framerate=(fraction)30/1, color-transfer=smpte2084<br>Video Caps: video/x-h265 alignment=au, width=(int)854, height=(int)480, framerate=(fraction)30/1, color-transfer=smpte2084<br>Audio Caps: audio/x-eac3, channels=(int)6, rate=(int)48000 | vts_h265_abr_multi_bitrate_2k_BT709_yuv420p_eac3_48k_6ch_512k_300sec.mp4 |
 
 ## 7.0 Metadata Propagation
 
 **Purpose:**
 Validate that the stream reports the correct DynamicRange and color metadata for each frame across HDR10, HDR10+, HLG, SDR, and Dolby Vision streams, and that the metadata matches the bitstream without fallback to the wrong mode.
 
-| TC ID | Test case description | Video Codec | Audio Codec | Expected behaviour | Validation caps | Stream |
-| --- | --- | --- | --- | --- | --- | --- |
-| VTS_L4_HDR10_2001 | Objective: Verify DynamicRange is HDR10 and ColorPrimaries is BT.2020 in frame metadata for every frame. | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | DynamicRange remains HDR10 and ColorPrimaries remain BT.2020 throughout playback, with no frame reporting SDR metadata. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_HDR10P_2001 | Objective: Verify DynamicRange is HDR10+ for every frame and the per-frame dynamic metadata matches the bitstream. | H.265 (HEVC, HDR10+ dynamic, Main10) | EAC3 (5.1 layout, 6-ch) | DynamicRange remains HDR10+ throughout playback, and HDR10+ dynamic metadata matches the bitstream for every frame. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6<br><br>HDR10+ dynamic metadata (ST 2094-40): per frame, not a caps field. Check method to be confirmed on target build. | vts_h265_2160p_hdr10plus_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_HLG_2001 | Objective: Verify DynamicRange is HLG and ColorPrimaries is BT.2020 for every frame of the HLG stream. | H.265 (HEVC, HLG, 4K) | AC3 (5.1 layout, 6-ch) | DynamicRange remains HLG and ColorPrimaries remain BT.2020 throughout playback. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, colorimetry=bt2020-10 (HLG transfer, ARIB STD-B67), width=3840, height=2160<br><br>Audio Caps (bitstream):<br>audio/x-ac3, channels=6, rate=48000 | vts_h265_2160p_hlg_60.0f_BT2020_yuv420p_60M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_SDR_2001 | Objective: Verify DynamicRange is SDR for every frame of the VP9 4K SDR WebM stream, with ColorPrimaries as given in the expected value from the stream name. | VP9 (4K, SDR) | OPUS (6-ch) | DynamicRange remains SDR and ColorPrimaries match the expected stream characteristics throughout playback. | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1, colorimetry as per stream name<br><br>Audio Caps (bitstream):<br>audio/x-opus, channels=6, rate=48000 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_20M_opus_48k_6ch_512k_a3001_v3600_61sec.webm |
-| VTS_L4_DVISION_2001 | Objective: Verify Dolby Vision metadata is propagated: DynamicRange is Dolby Vision for every frame, and the dual-layer enhancement is applied. | H.265 (Dolby Vision, dual-layer) | EAC3 (5.1 layout, 6-ch) | DynamicRange remains Dolby Vision throughout playback, with dual-layer enhancement metadata propagated correctly. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, colorimetry=bt2020-10, width=3840, height=2160 (base layer), mastering-display-info (if signalled), content-light-level (if signalled), Dolby Vision profile (to be confirmed by the team)<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_dolby_vision_60.0f_BT2020_yuv420p_20M_eac3_48k_6ch_512k_a3001_v3600_61sec.mp4 |
-| VTS_L4_META_FIELDS_2001 | Objective: Verify frame metadata resolution, frame rate and pixel format match the expected value from the stream name for every frame. | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Resolution, frame rate, and pixel format metadata match the expected stream characteristics throughout playback. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
-| VTS_L4_META_CONSISTENCY_2001 | Objective: Verify metadata stays consistent throughout playback and across 10 repeated plays of the same stream. | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Metadata is identical from the first to the last frame of every play, and identical across all 10 plays. | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+**Test case description:** Verify that the stream reports the correct dynamic range and color metadata for every frame across the supported HDR, SDR, and Dolby Vision formats, and that the metadata matches the bitstream without falling back to another mode. Resolution, frame rate, pixel format, and metadata consistency across repeated plays are also checked.
+- `VTS_L4_DVISION_2001`, additionally verify that the dual-layer enhancement is applied and its metadata is propagated correctly.
+
+**Expected behaviour:** Dynamic range and color metadata remain as signalled by the stream for every frame, are identical across the whole playback and across repeated plays, and no frame reports incorrect metadata.
+
+| TC ID | Video Codec | Audio Codec | Validation caps | Stream |
+| --- | --- | --- | --- | --- |
+| VTS_L4_HDR10_2001 | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_HDR10P_2001 | H.265 (HEVC, HDR10+ dynamic, Main10) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6<br><br>HDR10+ dynamic metadata (ST 2094-40): per frame, not a caps field. Check method to be confirmed on target build. | vts_h265_2160p_hdr10plus_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_HLG_2001 | H.265 (HEVC, HLG, 4K) | AC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, colorimetry=bt2020-10 (HLG transfer, ARIB STD-B67), width=3840, height=2160<br><br>Audio Caps (bitstream):<br>audio/x-ac3, channels=6, rate=48000 | vts_h265_2160p_hlg_60.0f_BT2020_yuv420p_60M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_SDR_2001 | VP9 (4K, SDR) | OPUS (6-ch) | Video Caps:<br>video/x-vp9, width=3840, height=2160, framerate=(fraction)60/1, colorimetry as per stream name<br><br>Audio Caps (bitstream):<br>audio/x-opus, channels=6, rate=48000 | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_20M_opus_48k_6ch_512k_a3001_v3600_61sec.webm |
+| VTS_L4_DVISION_2001 | H.265 (Dolby Vision, dual-layer) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, colorimetry=bt2020-10, width=3840, height=2160 (base layer), mastering-display-info (if signalled), content-light-level (if signalled), Dolby Vision profile (to be confirmed by the team)<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_dolby_vision_60.0f_BT2020_yuv420p_20M_eac3_48k_6ch_512k_a3001_v3600_61sec.mp4 |
+| VTS_L4_META_FIELDS_2001 | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
+| VTS_L4_META_CONSISTENCY_2001 | H.265 (HEVC, HDR10, Main10) | EAC3 (5.1 layout, 6-ch) | Video Caps:<br>video/x-h265, stream-format=hvc1, alignment=au, profile=main10, colorimetry=bt2020-10, width=3840, height=2160, framerate=(fraction)60/1<br><br>Audio Caps (bitstream):<br>audio/x-eac3, rate=48000, channels=6 | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4 |
 
 ## Validation Methods
 **Validation Tool: gst-validate-1.0**
