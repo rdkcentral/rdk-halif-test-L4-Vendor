@@ -111,6 +111,11 @@ L4Configuration_t ConfigurationLayer_t::load(const std::string &path)
         requiredString(document.get(), "playback.mute") == "true";
     configuration.frameDropThresholdPercent = std::stod(requiredString(
         document.get(), "verification.frame_drop_threshold_percent"));
+    if (!(configuration.frameDropThresholdPercent >= 0.0 &&
+          configuration.frameDropThresholdPercent <= 100.0)) {
+        throw std::runtime_error(
+            "verification.frame_drop_threshold_percent must be in the range 0..100");
+    } // end if
     configuration.uiAllowedFrameDrops =
         static_cast<unsigned int>(std::stoul(requiredString(
             document.get(), "verification.allowed_frame_drops")));
