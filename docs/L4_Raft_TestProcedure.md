@@ -109,14 +109,14 @@ deviceConfig:
         platform:   "vDevice"
         model:      "UK"
         soc_vendor: "intel"
-        target_directory: "/tmp/"
+        target_directory: "/opt/"
         prompt: "~#" # Prompt string on console
-        download_path: "assets/streams/input/" #Download path where streams are saved inside the bin folder
+        download_path: "../share/video-inputs/"  # Download path where the test streams are stored
         playback_manual_verification: 0 # flag to enable manual playback verification
         test:
             #TODO: Use the single profile file which contains all details (ds, hdmi, etc)
             profile: "../../../profiles/hfp-vdevice.yaml"
-            streams_download_url: "<http stream path>" #URL path from which the streams are downloaded to the device
+            streams_download_url: "<http stream path>"  # URL path from which the streams are downloaded to the device
 
 ```
 
