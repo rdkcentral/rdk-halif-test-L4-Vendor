@@ -399,7 +399,7 @@ Each check ends in one of four results:
 
 - **PASS:** the check ran and its condition holds. It is logged as `ok`.
 - **FAIL:** the condition does not hold. It is logged as `failed` and the stream run fails.
-- **N/A:** the check does not apply to the media or the use case (see table 4.2). It counts as passed and is logged as `SKIPPED`, with a detail that starts with `Not applicable:`.
+- **N/A:** the check does not apply to the media or the use case (see section 4.1). It counts as passed and is logged as `SKIPPED`, with a detail that starts with `Not applicable:`.
 - **SKIPPED:** the check cannot run on this platform (the decoder status checks outside the Amlogic platform). It counts as passed and is logged as `SKIPPED`, with a detail that gives the reason.
 
 ## 5. Logging and results
