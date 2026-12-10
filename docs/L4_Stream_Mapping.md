@@ -6,9 +6,9 @@ Status meanings:
 - **Exact**: the stream name in the test case document matches a Polaris stream. The Polaris relative path is the download path under `stream_download_path`.
 - **Not in Polaris**: the name is not in the Polaris list. Sky must confirm the correct file name or the path.
 
-Totals: 85 test cases, 38 exact, 47 not in Polaris.
+Totals: 85 test cases, 42 exact, 43 not in Polaris.
 
-Totals above count test cases. The LLD counts unique stream names: 37 unique streams (16 exact, 21 not in Polaris), because several test cases share a stream, such as the _01 to _03 copies.
+Totals above count test cases. The LLD counts unique stream names: 37 unique streams (17 exact, 20 not in Polaris), because several test cases share a stream, such as the _01 to _03 copies.
 
 | Test case | Section | Proposed suite | Stream (test case document) | Polaris relative path | Status | Closest Polaris name |
 |---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Totals above count test cases. The LLD counts unique stream names: 37 unique str
 | VTS_L4_H265_EAC3_7001 | 2.1 Audio + Video Combined | PauseResume | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
 | VTS_L4_VP9_OPUS_7001 | 2.1 Audio + Video Combined | PauseResume | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm |  | Not in Polaris | |
 | VTS_L4_AV1_AC3_7001 | 2.1 Audio + Video Combined | PauseResume | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
-| VTS_L4_AAC_1301 | 2.2 Audio Only | PauseResume | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Not in Polaris | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AAC_1301 | 2.2 Audio Only | PauseResume | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Exact |  |
 | VTS_L4_AC3_1301 | 2.2 Audio Only | PauseResume | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_EAC3_1301 | 2.2 Audio Only | PauseResume | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_H264_1601 | 2.3 Video Only | PauseResume | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Exact |  |
@@ -51,7 +51,7 @@ Totals above count test cases. The LLD counts unique stream names: 37 unique str
 | VTS_L4_H265_EAC3_7001_01 | 3.1 Audio + Video Combined | TrickModes | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
 | VTS_L4_VP9_OPUS_7001_01 | 3.1 Audio + Video Combined | TrickModes | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm |  | Not in Polaris | |
 | VTS_L4_AV1_AC3_7001_01 | 3.1 Audio + Video Combined | TrickModes | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
-| VTS_L4_AAC_1301_01 | 3.2 Audio Only | TrickModes | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Not in Polaris | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AAC_1301_01 | 3.2 Audio Only | TrickModes | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Exact | |
 | VTS_L4_AC3_1301_01 | 3.2 Audio Only | TrickModes | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_EAC3_1301_01 | 3.2 Audio Only | TrickModes | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_H264_1601_01 | 3.3 Video Only | TrickModes | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Exact |  |
@@ -64,7 +64,7 @@ Totals above count test cases. The LLD counts unique stream names: 37 unique str
 | VTS_L4_H265_EAC3_7001_02 | 4.1 Audio + Video (combined) | Seek | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
 | VTS_L4_VP9_OPUS_7001_02 | 4.1 Audio + Video (combined) | Seek | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm |  | Not in Polaris | |
 | VTS_L4_AV1_AC3_7001_02 | 4.1 Audio + Video (combined) | Seek | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
-| VTS_L4_AAC_1301_02 | 4.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Not in Polaris | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AAC_1301_02 | 4.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Exact | |
 | VTS_L4_AC3_1301_02 | 4.2 Audio only | Seek | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_EAC3_1301_02 | 4.2 Audio only | Seek | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_H264_1601_02 | 4.3 Video only | Seek | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Exact |  |
@@ -77,7 +77,7 @@ Totals above count test cases. The LLD counts unique stream names: 37 unique str
 | VTS_L4_H265_EAC3_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
 | VTS_L4_VP9_OPUS_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm |  | Not in Polaris | |
 | VTS_L4_AV1_AC3_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
-| VTS_L4_AAC_1301_03 | 5.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Not in Polaris | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |
+| VTS_L4_AAC_1301_03 | 5.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 |  | Exact | |
 | VTS_L4_AC3_1301_03 | 5.2 Audio only | Seek | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_EAC3_1301_03 | 5.2 Audio only | Seek | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_H264_1601_03 | 5.3 Video only | Seek | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Exact |  |
