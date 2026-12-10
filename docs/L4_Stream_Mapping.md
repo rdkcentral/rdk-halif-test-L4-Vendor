@@ -77,7 +77,7 @@ Totals above count test cases. The LLD counts unique stream names: 37 unique str
 | VTS_L4_H265_EAC3_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
 | VTS_L4_VP9_OPUS_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm |  | Not in Polaris | |
 | VTS_L4_AV1_AC3_7001_03 | 5.1 Audio + Video (combined) | Seek | vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4 | Exact |  |
-| VTS_L4_AAC_1301_03 | 5.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 | Exact | |
+| VTS_L4_AAC_1301_03 | 5.2 Audio only | Seek | vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 | Audio/vts_aac_48k_6ch_512k_a28126_v0_600sec.mp4 | Exact | |
 | VTS_L4_AC3_1301_03 | 5.2 Audio only | Seek | vts_ac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_EAC3_1301_03 | 5.2 Audio only | Seek | vts_eac3_48k_6ch_512k_a18750_v0_600sec.mp4 |  | Not in Polaris | |
 | VTS_L4_H264_1601_03 | 5.3 Video only | Seek | vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4 | Exact |  |
