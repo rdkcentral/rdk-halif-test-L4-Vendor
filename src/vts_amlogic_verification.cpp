@@ -22,7 +22,6 @@
  */
 #include "vts_amlogic_verification.h"
 
-#include <cstdlib>
 #include <fstream>
 #include <iterator>
 #include <regex>
@@ -44,8 +43,7 @@ AmlogicErrorCountCheck_t
 validateErrorCount(const std::regex &propertyPattern,
                    const std::string &label)
 {
-    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath ? configuredPath : kDefaultVdecStatusPath;
+    const std::string path = kDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (!statusFile) {
         return {false, false, "Cannot read decoder status: " + path};
@@ -135,8 +133,7 @@ validateAmlogicFrameDimensions(int inputWidth, int inputHeight)
     if (inputWidth <= 0 || inputHeight <= 0) {
         return {true, false, "Input video dimensions are unavailable"};
     }
-    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath ? configuredPath : kDefaultVdecStatusPath;
+    const std::string path = kDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
@@ -211,8 +208,7 @@ validateAmlogicFrameDimensions(int inputWidth, int inputHeight)
 AmlogicDropCountCheck_t
 validateAmlogicDropCount(std::uint64_t allowedDrops)
 {
-    const char* configuredPath = std::getenv("VDEC_STATUS_PATH");
-    const std::string path = configuredPath && *configuredPath ? configuredPath : kDefaultVdecStatusPath;
+    const std::string path = kDefaultVdecStatusPath;
     std::ifstream statusFile(path);
     if (statusFile.fail() == true) {
         return {false, false, "Cannot read decoder status: " + path};
