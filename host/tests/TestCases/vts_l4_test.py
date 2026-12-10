@@ -237,7 +237,7 @@ class L4TestClass(VTSTestHelperClass):
                 output += self.player_session.read_until("Elapsed time =", timeout=60)
             result = ut_menu.collect_results(output, True)
             if result is False:
-		final_result = False
+                final_result = False
             if result is None:
                 final_result = False
                 if "Run Summary:" not in output:
