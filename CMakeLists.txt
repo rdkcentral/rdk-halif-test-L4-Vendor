@@ -50,15 +50,17 @@ target_include_directories(ut_core PUBLIC
 	${UT_CORE_DIR}/src/cpp_source
 	${UT_CONTROL_DIR}/include
 	${CURL_INCLUDE_DIRS}
-	${LIBFYAML_INCLUDE_DIRS}
 	${GTEST_INCLUDE_DIR}
 	${GMOCK_INCLUDE_DIR}
 )
+target_include_directories(ut_core PRIVATE ${LIBFYAML_INCLUDE_DIRS})
+target_link_directories(ut_core PUBLIC ${LIBFYAML_LIBRARY_DIRS})
 target_link_libraries(ut_core PUBLIC
 	${GMOCK_LIBRARY}
 	${GTEST_LIBRARY}
 	Threads::Threads
 )
+target_link_libraries(ut_core PRIVATE ${LIBFYAML_LIBRARIES})
 
 # Keep multimedia and utility dependencies centralized for child test targets.
 add_library(l4-rdk-audio-video_dependencies INTERFACE)
@@ -67,7 +69,6 @@ target_include_directories(l4-rdk-audio-video_dependencies INTERFACE
 	${GST_VALIDATE_INCLUDE_DIRS}
 	${FFMPEG_INCLUDE_DIRS}
 	${CURL_INCLUDE_DIRS}
-	${LIBFYAML_INCLUDE_DIRS}
 )
 
 target_link_directories(l4-rdk-audio-video_dependencies INTERFACE
@@ -75,7 +76,6 @@ target_link_directories(l4-rdk-audio-video_dependencies INTERFACE
 	${GST_VALIDATE_LIBRARY_DIRS}
 	${FFMPEG_LIBRARY_DIRS}
 	${CURL_LIBRARY_DIRS}
-	${LIBFYAML_LIBRARY_DIRS}
 )
 
 target_link_libraries(l4-rdk-audio-video_dependencies INTERFACE
@@ -83,7 +83,6 @@ target_link_libraries(l4-rdk-audio-video_dependencies INTERFACE
 	${GST_VALIDATE_LIBRARIES}
 	${FFMPEG_LIBRARIES}
 	${CURL_LIBRARIES}
-	${LIBFYAML_LIBRARIES}
 )
 
 # Select exactly one platform implementation, matching the runtime YAML selection.
@@ -100,6 +99,7 @@ string(TOLOWER "${L4_PLATFORM_NAME}" L4_PLATFORM_NAME_LOWER)
 
 if(L4_PLATFORM_NAME_LOWER MATCHES "amlogic")
 	set(PLATFORM_PIPELINE_SOURCE src/vts_amlogic_pipeline_management.cpp)
+	set(PLATFORM_VERIFICATION_SOURCE src/vts_amlogic_verification.cpp)
 	set(L4_COMPILED_PLATFORM "amlogic")
 elseif(L4_PLATFORM_NAME_LOWER MATCHES "broadcom|broadcome")
 	set(PLATFORM_PIPELINE_SOURCE src/vts_broadcom_pipeline_management.cpp)
@@ -120,7 +120,9 @@ set(AUDIO_DECODER_SOURCES
 	src/vts_audio_video.cpp
 	src/vts_pipeline_management.cpp
 	src/vts_verification.cpp
+	src/vts_test_config.cpp
 	${PLATFORM_PIPELINE_SOURCE}
+	${PLATFORM_VERIFICATION_SOURCE}
 )
 
 add_executable(l4-rdk-audio-video ${AUDIO_DECODER_SOURCES})
@@ -129,6 +131,11 @@ target_compile_features(l4-rdk-audio-video PRIVATE cxx_std_17)
 target_compile_definitions(l4-rdk-audio-video PRIVATE
 	L4_DEFAULT_CONFIG_PATH="${L4_CONFIG_INSTALL_PATH}"
 )
+if(L4_COMPILED_PLATFORM STREQUAL "amlogic")
+	target_compile_definitions(l4-rdk-audio-video PRIVATE
+		L4_AMLOGIC_PLATFORM
+	)
+endif()
 target_include_directories(l4-rdk-audio-video PRIVATE
 	${CMAKE_CURRENT_SOURCE_DIR}/include
 )

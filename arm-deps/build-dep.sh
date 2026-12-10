@@ -1,4 +1,26 @@
 #!/bin/bash
+#** *****************************************************************************
+# *
+# * If not stated otherwise in this file or this component's LICENSE file the
+# * following copyright and licenses apply:
+# *
+# * Copyright 2025 RDK Management
+# *
+# * Licensed under the Apache License, Version 2.0 (the "License");
+# * you may not use this file except in compliance with the License.
+# * You may obtain a copy of the License at
+# *
+# *
+# * http://www.apache.org/licenses/LICENSE-2.0
+# *
+# * Unless required by applicable law or agreed to in writing, software
+# * distributed under the License is distributed on an "AS IS" BASIS,
+# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# * See the License for the specific language governing permissions and
+# * limitations under the License.
+# *
+#** ******************************************************************************
+
 # Cross-build one test dependency for the armv7vet2hf-neon RDK SDK and install it into that SDK's sysroot.
 # Run in the RDK ARM SDK environment (inside the rdk-kirkstone container). Usage: build-dep.sh <component>
 # Installs into SDKTARGETSYSROOT. The resulting files are packaged as the prebuilt sysroot in arm-deps/sysroot.
@@ -32,6 +54,27 @@ run() {
     fi
 }
 
+# Archives and copied sources keep the modification times of the machine that made them. A time ahead of this
+# clock makes meson refuse to configure ("Clock skew detected"), so set every file in the work area to now.
+reset_times() {
+    python3 - "${WORK}" >> "${LOG}" 2>&1 <<'PY' || true
+import os, sys, time
+root = sys.argv[1]
+now = time.time()
+def paths():
+    for dp, dn, fn in os.walk(root):
+        for name in dn + fn:
+            yield os.path.join(dp, name)
+latest = max((os.lstat(p).st_mtime for p in paths()), default=now)
+shift = latest - now + 60
+if shift > 0:
+    for p in paths():
+        if not os.path.islink(p):
+            st = os.lstat(p)
+            os.utime(p, (st.st_atime, st.st_mtime - shift))
+PY
+}
+
 # Download a source archive into the work directory. Retries ride out transient network failures, which
 # otherwise stop the whole build at the first download that times out.
 fetch() {
@@ -53,9 +96,10 @@ fetch() {
 autotools() {
     cd "$1"
     shift
+    reset_times
     run ./configure --build=x86_64-linux --host=arm-oe-linux-gnueabi --prefix=/usr "$@"
-    run make -j"${JOBS}"
-    run make install DESTDIR="${SDKTARGETSYSROOT}"
+    run make -j"${JOBS}" ACLOCAL=: AUTOCONF=: AUTOMAKE=: AUTOHEADER=:
+    run make install DESTDIR="${SDKTARGETSYSROOT}" ACLOCAL=: AUTOCONF=: AUTOMAKE=: AUTOHEADER=:
 }
 
 # Write the Meson cross file for the SDK compiler. Test binaries run under qemu-arm, with the sysroot as the
@@ -87,7 +131,9 @@ EOF
 meson_build() {
     local src=$1
     shift
+    rm -rf "${WORK}/build"
     write_meson_cross
+    reset_times
     # Meson 0.61 takes the source directory from the current directory, so set up from inside the source tree.
     cd "${src}"
     run meson setup "${WORK}/build" --cross-file "${WORK}/meson-cross.txt" \
@@ -111,18 +157,20 @@ build_libffi() {
     autotools "${WORK}/libffi-3.3" --disable-static --disable-docs
 }
 
-build_pcre() {
-    # PCRE 8.x, the release GLib 2.66 links against (libpcre). Taken from the Ubuntu archive.
-    fetch https://archive.ubuntu.com/ubuntu/pool/main/p/pcre3/pcre3_8.39.orig.tar.bz2 pcre.tar.bz2
-    run tar -C "${WORK}" -xf "${WORK}/pcre.tar.bz2"
-    autotools "${WORK}/pcre-8.39" --enable-utf8 --enable-unicode-properties --disable-cpp --disable-static
+build_pcre2() {
+    # PCRE2, the regex library GLib 2.74 links against (libpcre2-8). Matches the device's GLib 2.74.6.
+    fetch https://github.com/PCRE2Project/pcre2/releases/download/pcre2-10.42/pcre2-10.42.tar.gz pcre2.tar.gz
+    run tar -C "${WORK}" -xf "${WORK}/pcre2.tar.gz"
+    autotools "${WORK}/pcre2-10.42" --enable-unicode --disable-static
 }
 
 build_glib() {
-    fetch https://download.gnome.org/sources/glib/2.66/glib-2.66.8.tar.xz glib.tar.xz
+    # GLib 2.74.6, the version on the device. Earlier GLib (2.66) lacks g_memdup2, which the device's plugins use.
+    fetch https://download.gnome.org/sources/glib/2.74/glib-2.74.6.tar.xz glib.tar.xz
     run tar -C "${WORK}" -xf "${WORK}/glib.tar.xz"
-    meson_build "${WORK}/glib-2.66.8" -Dman=false -Dgtk_doc=false -Dnls=disabled -Dselinux=disabled \
-        -Dlibmount=disabled -Dxattr=false -Dsysprof=disabled -Dinstalled_tests=false
+    # tests=false: GLib's test data step runs gtester under qemu, which fails in this cross build. Tests are not needed.
+    meson_build "${WORK}/glib-2.74.6" -Dman=false -Dgtk_doc=false -Dnls=disabled -Dselinux=disabled \
+        -Dlibmount=disabled -Dxattr=false -Dsysprof=disabled -Dinstalled_tests=false -Dtests=false
 }
 
 build_orc() {
@@ -232,7 +280,7 @@ EOF
 case "${COMPONENT}" in
     zlib) build_zlib ;;
     libffi) build_libffi ;;
-    pcre) build_pcre ;;
+    pcre2) build_pcre2 ;;
     glib) build_glib ;;
     orc) build_orc ;;
     libxml2) build_libxml2 ;;
