@@ -23,14 +23,11 @@
 VTS:
   description: "AV L4 pipeline test setup"
   num_of_instances: 1
-  # UT Core suites to run, in this order. Each name must be a suite registered in src/vts_audio_video.cpp.
+  # UT Core suite to run. It is registered in src/vts_audio_video.cpp; its six tests are the use cases in
+  # av_test_configurations/streams_config (NormalPlayback, PauseResume, TrickModes, Seek,
+  # AdaptiveBitrate, MetadataPropagation), run in that order by vts_l4_test.py.
   suites:
-    - NormalPlayback
-    - PauseResume
-    - TrickModes
-    - Seek
-    - AdaptiveBitrate
-    - MetadataPropagation
+    - L4AudioVideoTestSuite
   test:
     # Bundle built by build-arm.sh (arm-deps/make-device-bundle.py), relative to this directory.
     artifacts:

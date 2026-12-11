@@ -1,5 +1,5 @@
 /** @file vts_test_config.cpp
- * @brief Parses the AV test configuration and the stream configuration with libfyaml.
+ * @brief Parses the AV test configuration, the stream configuration, and one use-case file with libfyaml.
  */
 #include "vts_test_config.h"
 
@@ -59,6 +59,7 @@ struct fy_node* childOf(struct fy_node* mapping, const std::string& key)
     return nullptr;
 }
 
+/** Returns a required child of a mapping, and throws when it is absent or not a mapping. */
 struct fy_node* requiredMapping(struct fy_node* mapping, const std::string& key, const std::string& where)
 {
     struct fy_node* value = childOf(mapping, key);
@@ -69,6 +70,16 @@ struct fy_node* requiredMapping(struct fy_node* mapping, const std::string& key,
         throw std::runtime_error(where + key + " must be a mapping");
     }
     return value;
+}
+
+/** Returns a required scalar child of a mapping, and throws when it is absent. */
+std::string requiredScalar(struct fy_node* mapping, const std::string& key, const std::string& where)
+{
+    struct fy_node* value = childOf(mapping, key);
+    if (!value) {
+        throw std::runtime_error("Missing key " + where + key);
+    }
+    return scalarOf(value, where + key);
 }
 
 int64_t parseInteger(const std::string& text, const std::string& where)
@@ -153,27 +164,39 @@ void parseStreams(struct fy_node* streams, const fs::path& inputDir, std::map<st
     }
 }
 
+/** Returns the stream id whose input equals streamName, or an empty string when no stream has that input. */
+std::string streamIdForInput(const std::map<std::string, L4StreamInfo>& streams, const std::string& streamName)
+{
+    for (const auto& [id, stream] : streams) {
+        if (stream.input == streamName) {
+            return id;
+        }
+    }
+    return std::string();
+}
+
 } // namespace
 
-L4TestConfig TestConfigLayer::load(const std::string& path)
+L4TestConfig TestConfigLayer::load(const std::string& globalPath, const std::string& useCase)
 {
-    const std::string extension = path.substr(path.find_last_of('.') + 1);
+    const std::string extension = globalPath.substr(globalPath.find_last_of('.') + 1);
     if (extension != "yaml" && extension != "yml") {
-        throw std::runtime_error("Only YAML test configuration is supported: " + path);
+        throw std::runtime_error("Only YAML test configuration is supported: " + globalPath);
     }
 
-    const fs::path base = fs::absolute(path).lexically_normal().parent_path().parent_path();
-    DocumentPtr document = openDocument(path);
+    const fs::path base = fs::absolute(globalPath).lexically_normal().parent_path().parent_path();
+    DocumentPtr document = openDocument(globalPath);
     struct fy_node* root = fy_document_root(document.get());
     if (!root || !fy_node_is_mapping(root)) {
-        throw std::runtime_error("Test configuration root must be a mapping: " + path);
+        throw std::runtime_error("Test configuration root must be a mapping: " + globalPath);
     }
 
     L4TestConfig config;
+    config.useCase.name = useCase;
 
     struct fy_node* module = requiredMapping(root, "AVModule", "");
-    const std::string inputStreams = scalarOf(childOf(module, "input_streams_path"), "AVModule.input_streams_path");
-    const fs::path inputDir = (base / inputStreams).lexically_normal();
+    const fs::path inputDir =
+        (base / requiredScalar(module, "input_streams_path", "AVModule.")).lexically_normal();
     config.inputStreamsPath = inputDir.string();
 
     std::string scenarioDirName = "scenarios";
@@ -182,12 +205,15 @@ L4TestConfig TestConfigLayer::load(const std::string& path)
     }
     const fs::path scenarioDir = (base / scenarioDirName).lexically_normal();
 
+    const fs::path streamsConfigDir =
+        (base / requiredScalar(module, "streams_config_dir", "AVModule.")).lexically_normal();
+
     config.userChoice = true;
     if (struct fy_node* userChoice = childOf(module, "userChoice")) {
         config.userChoice = parseBool(scalarOf(userChoice, "AVModule.userChoice"), "AVModule.userChoice");
     }
 
-    // Stream configurations named by include_<n> keys, then the AVStreams of this file.
+    // Stream configurations named by include_<n> keys, then the AVStreams of the global file.
     void* iterator = nullptr;
     while (struct fy_node_pair* pair = fy_node_mapping_iterate(root, &iterator)) {
         const std::string key = scalarOf(fy_node_pair_key(pair), "top-level key");
@@ -205,84 +231,60 @@ L4TestConfig TestConfigLayer::load(const std::string& path)
         parseStreams(streams, inputDir, config.streams);
     }
 
-    // AVModule.L4.<suite>: an optional scenario for the suite, then one mapping per test.
-    struct fy_node* l4 = requiredMapping(module, "L4", "AVModule.");
-    void* suiteIt = nullptr;
-    while (struct fy_node_pair* suitePair = fy_node_mapping_iterate(l4, &suiteIt)) {
-        const std::string suite = scalarOf(fy_node_pair_key(suitePair), "AVModule.L4 key");
-        struct fy_node* suiteNode = fy_node_pair_value(suitePair);
-        if (!suiteNode || !fy_node_is_mapping(suiteNode)) {
-            throw std::runtime_error("AVModule.L4." + suite + " must be a mapping");
+    // AVModule.actions: action name -> scenario file in scenario_dir.
+    std::map<std::string, std::string> actionScenarios;
+    struct fy_node* actions = requiredMapping(module, "actions", "AVModule.");
+    void* actionIt = nullptr;
+    while (struct fy_node_pair* actionPair = fy_node_mapping_iterate(actions, &actionIt)) {
+        const std::string action = scalarOf(fy_node_pair_key(actionPair), "AVModule.actions key");
+        const std::string where = "AVModule.actions." + action;
+        actionScenarios[action] = scenarioPathOf(scenarioDir, scalarOf(fy_node_pair_value(actionPair), where), where);
+    }
+
+    // The use-case file: AVModule (name, delay_between_play) and L4Test (one entry per stream).
+    DocumentPtr useDocument = openDocument((streamsConfigDir / (useCase + ".yaml")).string());
+    struct fy_node* useRoot = fy_document_root(useDocument.get());
+    struct fy_node* useModule = requiredMapping(useRoot, "AVModule", "");
+    const std::string name = requiredScalar(useModule, "name", "AVModule.");
+    if (name != useCase) {
+        throw std::runtime_error("Use-case file " + useCase + ".yaml declares AVModule.name '" + name + "'");
+    }
+    config.useCase.delayBetweenPlayMs = 0;
+    if (struct fy_node* delay = childOf(useModule, "delay_between_play")) {
+        config.useCase.delayBetweenPlayMs = parseUnsigned(scalarOf(delay, "AVModule.delay_between_play"),
+                                                          "AVModule.delay_between_play");
+    }
+
+    struct fy_node* entries = childOf(useModule, "L4Test");
+    if (!entries || !fy_node_is_sequence(entries)) {
+        throw std::runtime_error("AVModule.L4Test must be a sequence in " + useCase + ".yaml");
+    }
+    void* entryIt = nullptr;
+    while (struct fy_node* item = fy_node_sequence_iterate(entries, &entryIt)) {
+        if (!fy_node_is_mapping(item)) {
+            throw std::runtime_error("Each L4Test entry must be a mapping in " + useCase + ".yaml");
+        }
+        const std::string tcid = requiredScalar(item, "tcid", "L4Test entry ");
+        const std::string where = "L4Test " + tcid + ".";
+        const std::string action = requiredScalar(item, "action", where);
+        const std::string streamName = requiredScalar(item, "stream_name", where);
+
+        const auto scenario = actionScenarios.find(action);
+        if (scenario == actionScenarios.end()) {
+            throw std::runtime_error(where + "action '" + action + "' is not in AVModule.actions");
+        }
+        const std::string streamId = streamIdForInput(config.streams, streamName);
+        if (streamId.empty()) {
+            throw std::runtime_error(where + "stream_name '" + streamName + "' is not an AVStreams input");
         }
 
-        std::string suiteScenario;
-        if (struct fy_node* scenarioNode = childOf(suiteNode, "scenario")) {
-            suiteScenario = scalarOf(scenarioNode, "AVModule.L4." + suite + ".scenario");
-        }
-
-        void* testIt = nullptr;
-        while (struct fy_node_pair* testPair = fy_node_mapping_iterate(suiteNode, &testIt)) {
-            const std::string name = scalarOf(fy_node_pair_key(testPair), "test name in " + suite);
-            if (name == "scenario") {
-                continue;  // suite-level scenario, read above
-            }
-            struct fy_node* testNode = fy_node_pair_value(testPair);
-            const std::string where = "AVModule.L4." + suite + "." + name;
-            if (!testNode || !fy_node_is_mapping(testNode)) {
-                throw std::runtime_error(where + " must be a mapping");
-            }
-
-            L4TestEntry entry;
-            entry.suite = suite;
-            entry.name = name;
-
-            // The test's own scenario overrides the suite's scenario.
-            std::string scenarioName = suiteScenario;
-            if (struct fy_node* scenarioNode = childOf(testNode, "scenario")) {
-                scenarioName = scalarOf(scenarioNode, where + ".scenario");
-            }
-            if (scenarioName.empty()) {
-                throw std::runtime_error(where + " has no scenario: set scenario on the test or on the suite");
-            }
-            entry.scenario = scenarioPathOf(scenarioDir, scenarioName, where + ".scenario");
-
-            entry.delayBetweenPlayMs = 0;
-            if (struct fy_node* controls = childOf(testNode, "controls")) {
-                if (!fy_node_is_mapping(controls)) {
-                    throw std::runtime_error(where + ".controls must be a mapping");
-                }
-                if (struct fy_node* delay = childOf(controls, "delay_between_play")) {
-                    entry.delayBetweenPlayMs = parseUnsigned(scalarOf(delay, where + ".delay_between_play"),
-                                                             where + ".delay_between_play");
-                }
-            }
-
-            struct fy_node* streams = childOf(testNode, "streams");
-            if (!streams || !fy_node_is_sequence(streams)) {
-                throw std::runtime_error(where + ".streams must be a sequence of stream ids");
-            }
-            void* streamIt = nullptr;
-            while (struct fy_node* item = fy_node_sequence_iterate(streams, &streamIt)) {
-                const std::string streamId = scalarOf(item, where + ".streams[]");
-                if (config.streams.find(streamId) == config.streams.end()) {
-                    throw std::runtime_error(where + ".streams: '" + streamId + "' is not in AVStreams");
-                }
-                entry.streams.push_back(streamId);
-            }
-
-            config.tests.push_back(entry);
-        }
+        L4Entry entry;
+        entry.tcid = tcid;
+        entry.action = action;
+        entry.scenario = scenario->second;
+        entry.streamId = streamId;
+        config.useCase.entries.push_back(entry);
     }
 
     return config;
-}
-
-const L4TestEntry* TestConfigLayer::find(const L4TestConfig& config, const std::string& suite, const std::string& name)
-{
-    for (const L4TestEntry& entry : config.tests) {
-        if (entry.suite == suite && entry.name == name) {
-            return &entry;
-        }
-    }
-    return nullptr;
 }

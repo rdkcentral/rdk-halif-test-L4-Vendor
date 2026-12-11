@@ -1,0 +1,82 @@
+#** *****************************************************************************
+# *
+# * If not stated otherwise in this file or this component's LICENSE file the
+# * following copyright and licenses apply:
+# *
+# * Copyright 2025 RDK Management
+# *
+# * Licensed under the Apache License, Version 2.0 (the "License");
+# * you may not use this file except in compliance with the License.
+# * You may obtain a copy of the License at
+# *
+# *
+# * http://www.apache.org/licenses/LICENSE-2.0
+# *
+# * Unless required by applicable law or agreed to in writing, software
+# * distributed under the License is distributed on an "AS IS" BASIS,
+# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# * See the License for the specific language governing permissions and
+# * limitations under the License.
+# *
+#** ******************************************************************************
+
+
+# L4 use case: TrickModes. Generated from the former av_test_configurations/vts_l4_av_test_config.yaml.
+# One test in the UT Core suite 'L4 AudioVideo Test suite'. Every entry runs in order.
+AVModule:
+  name: TrickModes
+  input_streams_path: share/video-inputs
+  delay_between_play: 100
+  L4Test:
+  - tcid: VTS_L4_H264_AAC_7001_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Audio_Video/Long_Duration/Trick_Modes/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_20M_aac_48k_6ch_512k_a28126_v36000_600sec.mp4
+  - tcid: VTS_L4_H264_AC3_7001_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_h264_1080i_sdr_29.97f_BT709_yuv420p_5M_ac3_48k_6ch_256k_a1875_v1797_60sec.mp4
+  - tcid: VTS_L4_H265_EAC3_7001_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Audio_Video/Long_Duration/Trick_Modes/vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_18M_eac3_48k_6ch_512k_a18750_v36000_600sec.mp4
+  - tcid: VTS_L4_VP9_OPUS_7001_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_18M_opus_48k_8ch_256k_a30001_v36000_601sec.webm
+  - tcid: VTS_L4_AV1_AC3_7001_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Audio_Video/Long_Duration/Trick_Modes/vts_av1_2160p_hlg_60.0f_BT2020_yuv420p_20M_ac3_48k_6ch_512k_a18750_v36000_600sec.mp4
+  - tcid: VTS_L4_AAC_1301_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_aac_48k_6ch_512k_a28126_v36000_600sec.mp4
+  - tcid: VTS_L4_AC3_1301_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_ac3_48k_6ch_512k_a28126_v36000_600sec.mp4
+  - tcid: VTS_L4_EAC3_1301_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_eac3_48k_6ch_512k_a28126_v36000_600sec.mp4
+  - tcid: VTS_L4_H264_1601_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Video/vts_h264_1080p_sdr_60.0f_BT709_yuv420p_12M_a0_v3600_60sec.mp4
+  - tcid: VTS_L4_HEVC_1601_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_h265_2160p_hdr10_24.0f_BT2020_yuv420p_25M_a0_v1440_60sec.mp4
+  - tcid: VTS_L4_HEVC_1602_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Video/vts_h265_1080p_sdr_60.0f_BT709_yuv420p_5M_a0_v3600_60sec.mp4
+  - tcid: VTS_L4_VP9_1601_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: vts_vp9_2160p_sdr_60.0f_BT709_yuv420p_15M_a0_v3600_60sec.webm
+  - tcid: VTS_L4_AV1_1601_01
+    use_case: TrickModes
+    action: trick_mode
+    stream_name: Video/vts_av1_2160p_hdr10_60.0f_BT2020_yuv420p_15M_a0_v3600_60sec.mp4

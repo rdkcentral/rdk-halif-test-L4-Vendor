@@ -52,6 +52,8 @@ CONSOLE_NAME = "ssh_hal_test_0"
 MANUAL_PROMPT = "Is the stream playback good (Y/N)?"
 # Seconds added to the expected run length of a test to get the device wait timeout.
 WAIT_MARGIN_S = 60
+# Seconds to wait for the next operator prompt before assuming the run has no more streams to judge.
+PROMPT_WAIT_S = 30
 
 
 class VTSL4Helper(utHelperClass):
@@ -98,15 +100,15 @@ class VTSL4Helper(utHelperClass):
             self.log.error(f"Failed to deploy the bundle: {e}")
             return False
 
-    def download_streams(self, stream_ids: list, streams_info: dict, base_url: str, stream_dir: str) -> bool:
+    def download_streams(self, inputs: list, base_url: str, stream_dir: str) -> bool:
         """
-        Downloads the stream files of one test from base_url to the DUT, as the existing VTS suites do.
+        Downloads the stream files of one use case from base_url to the DUT, as the existing VTS suites do.
 
         The DUT fetches each file itself (RAFT downloadToDevice). Each file lands in stream_dir under its file name.
+        All streams of the use case are downloaded before its test starts, because one run plays every entry.
 
         Args:
-            stream_ids (list): Stream ids of the test (keys of AVStreams).
-            streams_info (dict): Stream id -> {"input": relative path on the server, "duration": seconds}.
+            inputs (list): Stream paths of the use case, as AVStreams input values (relative to base_url).
             base_url (str): AVModule.stream_download_path.
             stream_dir (str): Absolute directory on the DUT (AVModule.input_streams_path).
         """
@@ -114,16 +116,31 @@ class VTSL4Helper(utHelperClass):
             self.log.error("AVModule.stream_download_path is not set in the AV test configuration")
             return False
         try:
-            inputs = [streams_info[stream_id]["input"] for stream_id in stream_ids]
             urls = ["/".join([base_url.rstrip("/"), name]) for name in inputs]
             dest = stream_dir.rstrip("/") + "/"
             self.test_streams = [dest + os.path.basename(name) for name in inputs]
             self.writeCommands(f"mkdir -p {dest}", self.hal_session)
             self.downloadToDevice(urls, dest, self.rack_device, True)
-            self.log.info(f"Downloaded {', '.join(inputs)} to {dest}")
+            self.log.info(f"Downloaded {len(inputs)} stream(s) to {dest}")
             return True
         except Exception as e:
             self.log.error(f"Failed to download streams: {e}")
+            return False
+
+    def upload_use_case(self, local_path: str, remote_dir: str) -> bool:
+        """
+        Copies the use-case YAML file to the DUT, where the binary reads it (AVModule.streams_config_dir).
+
+        The file is added to the files removed after the test, like the streams.
+        """
+        try:
+            self.writeCommands(f"mkdir -p {remote_dir}", self.hal_session)
+            self.utilities.sftpCopy(self.hal_session, local_path, remote_dir)
+            self.test_streams.append(remote_dir.rstrip("/") + "/" + os.path.basename(local_path))
+            self.log.info(f"Copied {os.path.basename(local_path)} to {remote_dir}")
+            return True
+        except Exception as e:
+            self.log.error(f"Failed to copy {local_path} to the DUT: {e}")
             return False
 
     def remove_streams(self) -> None:
@@ -147,17 +164,27 @@ class VTSL4Helper(utHelperClass):
 
     def run_test(self, suite: str, test_name: str, wait_time: int):
         """
-        Runs one UT Core test and returns its result as the RAFT UT helper reports it.
+        Runs one UT Core test (one use case) and returns its result as the RAFT UT helper reports it.
 
-        The binary prints the operator question when userChoice is set. The answer is written back on the same
-        console. A missing 'Run Summary:' means the binary crashed: the menu is restarted and the test fails.
+        The binary asks the operator a question after each stream when userChoice is set. Every question is
+        answered on the same console, so a use case with several streams gets one answer per stream. A missing
+        'Run Summary:' means the binary crashed: the menu is restarted and the test fails.
         """
         output = self.ut_menu.select(suite, test_name, None, wait_time, False)
 
-        if MANUAL_PROMPT in output:
+        answered = 0
+        while True:
+            if output.count(MANUAL_PROMPT) <= answered:
+                try:
+                    output += self.hal_session.read_until(MANUAL_PROMPT, timeout=PROMPT_WAIT_S)
+                except Exception:
+                    break  # no further question: the run has ended or is at its summary
+                if output.count(MANUAL_PROMPT) <= answered:
+                    break
+            answered += 1
             verdict = bool(self.testUserResponse.getUserYN(MANUAL_PROMPT))
             self.hal_session.write("Y\n" if verdict else "N\n")
-            self.log.info(f"Operator verdict for {suite}.{test_name}: {'pass' if verdict else 'fail'}")
+            self.log.info(f"Operator verdict {answered} for {suite}.{test_name}: {'pass' if verdict else 'fail'}")
 
         if "Run Summary:" not in output:
             output += self.hal_session.read_until("Run Summary:", timeout=60)

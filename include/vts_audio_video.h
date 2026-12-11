@@ -13,17 +13,15 @@
 void registerAvTestGroups();
 
 /**
- * Runs one test of the AV test configuration, selected by suite and name.
+ * Runs one use case of the AV tests: every entry of its use-case file, in file order.
  *
- * Every stream of the test is played with the test's GstValidate scenario. When the configuration sets
- * userChoice, the operator is asked for a Y/N verdict after each stream. UT Core logs the outcome, and the
- * test passes only if every stream passes.
+ * Each entry plays its stream with the scenario of its action. When the configuration sets userChoice, the
+ * operator is asked for a Y/N verdict after each stream. The use case passes only if every entry passes.
  *
- * @param suite UT Core suite, for example "NormalPlayback".
- * @param name UT Core test name, for example "Test1".
- * @return true when the test passes.
+ * @param useCase Use case and UT Core test name, for example "NormalPlayback".
+ * @return true when the use case passes.
  */
-bool runConfiguredTest(const std::string& suite, const std::string& name);
+bool runConfiguredTest(const std::string& useCase);
 
 /**
  * Plays one media file with a GstValidate scenario on the platform pipeline and evaluates the run.

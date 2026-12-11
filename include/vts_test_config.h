@@ -1,8 +1,9 @@
 /** @file vts_test_config.h
- * @brief Parses the AV test configuration and the stream configuration provisioned on the device.
+ * @brief Parses the AV test configuration, the stream configuration, and one use-case file of the AV tests.
  *
- * Each test runs a GstValidate scenario file. The scenario comes from the suite (scenario key) or from the test
- * (scenario key, which overrides the suite). The platform configuration (vts_configuration.h) is a separate file.
+ * The global configuration (av_test_configurations/vts_l4_av_test_config.yaml) holds the stream and scenario
+ * settings. Each use case has its own YAML file in AVModule.streams_config_dir (one UT Core test per file).
+ * The platform configuration (vts_configuration.h) is a separate file.
  */
 #ifndef VTS_TEST_CONFIG_H
 #define VTS_TEST_CONFIG_H
@@ -26,21 +27,29 @@ struct L4StreamInfo {
     uint32_t videoErrorFrames;
 };
 
-/** One test of the test configuration. Suite and name select the UT Core suite and test. */
-struct L4TestEntry {
-    /** UT Core suite, for example "NormalPlayback". */
-    std::string suite;
-    /** UT Core test name inside the suite, for example "Test1". */
-    std::string name;
-    /** Absolute path of the GstValidate scenario file that this test runs. */
+/** One entry of a use-case file: one stream played with one action. */
+struct L4Entry {
+    /** Test case id (tcid), for log messages. */
+    std::string tcid;
+    /** Action from the use-case file, for example "normal_play" or "seek_forward". */
+    std::string action;
+    /** Absolute path of the GstValidate scenario file for the action (AVModule.actions). */
     std::string scenario;
-    /** Pause between two streams of this test, in milliseconds. */
-    uint32_t delayBetweenPlayMs;
-    /** Stream ids (keys of L4TestConfig::streams) played in order. */
-    std::vector<std::string> streams;
+    /** Stream id (key of L4TestConfig::streams) whose input equals the entry's stream_name. */
+    std::string streamId;
 };
 
-/** The parsed test configuration. */
+/** One use case: the UT Core test that runs every entry of its file in order. */
+struct L4UseCase {
+    /** Use case name, equal to the UT Core test name and to the file name without ".yaml". */
+    std::string name;
+    /** Pause between two streams of this use case, in milliseconds. */
+    uint32_t delayBetweenPlayMs;
+    /** Entries in file order. */
+    std::vector<L4Entry> entries;
+};
+
+/** The parsed configuration of one use case, with the global stream settings. */
 struct L4TestConfig {
     /** AVModule.userChoice: ask the operator for a Y/N verdict after each stream. */
     bool userChoice;
@@ -48,28 +57,26 @@ struct L4TestConfig {
     std::string inputStreamsPath;
     /** Stream id -> stream. */
     std::map<std::string, L4StreamInfo> streams;
-    /** Tests in file order. */
-    std::vector<L4TestEntry> tests;
+    /** The use case that was loaded. */
+    L4UseCase useCase;
 };
 
 class TestConfigLayer {
 public:
     /**
-     * Parses the test configuration file and every include_<n> stream configuration it names.
+     * Parses the global test configuration, its include_<n> stream configurations, and the use-case file
+     * <streams_config_dir>/<useCase>.yaml.
      *
      * Relative paths are resolved against the install base, which is the parent of the directory that holds
-     * the test configuration file (device layout: <base>/av_test_configurations/vts_l4_av_test_config.yaml).
-     * Scenario files are resolved against AVModule.scenario_dir (default "scenarios").
+     * the global test configuration file (device layout: <base>/av_test_configurations/vts_l4_av_test_config.yaml).
      *
-     * @param path Path to the test configuration YAML.
+     * @param globalPath Path to the global test configuration YAML.
+     * @param useCase    Use case name, for example "NormalPlayback".
      * @return The parsed configuration.
-     * @throws std::runtime_error on a missing or malformed key, an unknown stream id, a test without a
-     *         scenario, or a scenario name that is not a plain file name.
+     * @throws std::runtime_error on a missing or malformed key, an unknown action or stream, or a use-case
+     *         file whose AVModule.name differs from useCase.
      */
-    static L4TestConfig load(const std::string& path);
-
-    /** Returns the test with the given suite and name, or nullptr when the configuration has no such test. */
-    static const L4TestEntry* find(const L4TestConfig& config, const std::string& suite, const std::string& name);
+    static L4TestConfig load(const std::string& globalPath, const std::string& useCase);
 };
 
 #endif

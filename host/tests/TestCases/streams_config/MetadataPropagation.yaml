@@ -1,0 +1,58 @@
+#** *****************************************************************************
+# *
+# * If not stated otherwise in this file or this component's LICENSE file the
+# * following copyright and licenses apply:
+# *
+# * Copyright 2025 RDK Management
+# *
+# * Licensed under the Apache License, Version 2.0 (the "License");
+# * you may not use this file except in compliance with the License.
+# * You may obtain a copy of the License at
+# *
+# *
+# * http://www.apache.org/licenses/LICENSE-2.0
+# *
+# * Unless required by applicable law or agreed to in writing, software
+# * distributed under the License is distributed on an "AS IS" BASIS,
+# * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# * See the License for the specific language governing permissions and
+# * limitations under the License.
+# *
+#** ******************************************************************************
+
+
+# L4 use case: MetadataPropagation. Generated from the former av_test_configurations/vts_l4_av_test_config.yaml.
+# One test in the UT Core suite 'L4 AudioVideo Test suite'. Every entry runs in order.
+AVModule:
+  name: MetadataPropagation
+  input_streams_path: share/video-inputs
+  delay_between_play: 100
+  L4Test:
+  - tcid: VTS_L4_HDR10_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4
+  - tcid: VTS_L4_HDR10P_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_hdr10plus_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4
+  - tcid: VTS_L4_HLG_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_hlg_60.0f_BT2020_yuv420p_60M_ac3_48k_6ch_512k_a1875_v3600_60sec.mp4
+  - tcid: VTS_L4_SDR_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_vp9_2160p_sdr_60.0f_BT2020_yuv420p_20M_opus_48k_6ch_512k_a3001_v3600_61sec.webm
+  - tcid: VTS_L4_DVISION_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_dolby_vision_60.0f_BT2020_yuv420p_20M_eac3_48k_6ch_512k_a3001_v3600_61sec.mp4
+  - tcid: VTS_L4_META_FIELDS_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4
+  - tcid: VTS_L4_META_CONSISTENCY_2001
+    use_case: MetadataPropagation
+    action: metadata_propagation
+    stream_name: vts_h265_2160p_hdr10_60.0f_BT2020_yuv420p_60M_eac3_48k_6ch_512k_a1875_v3600_60sec.mp4
