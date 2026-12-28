@@ -98,21 +98,20 @@ string(STRIP "${L4_PLATFORM_NAME}" L4_PLATFORM_NAME)
 string(TOLOWER "${L4_PLATFORM_NAME}" L4_PLATFORM_NAME_LOWER)
 
 if(L4_PLATFORM_NAME_LOWER MATCHES "amlogic")
-	set(PLATFORM_PIPELINE_SOURCE src/vts_amlogic_pipeline_management.cpp)
 	set(PLATFORM_VERIFICATION_SOURCE src/vts_amlogic_verification.cpp)
 	set(L4_COMPILED_PLATFORM "amlogic")
 elseif(L4_PLATFORM_NAME_LOWER MATCHES "broadcom|broadcome")
-	set(PLATFORM_PIPELINE_SOURCE src/vts_broadcom_pipeline_management.cpp)
+	set(PLATFORM_VERIFICATION_SOURCE src/vts_broadcom_verification.cpp)
 	set(L4_COMPILED_PLATFORM "broadcom")
 elseif(L4_PLATFORM_NAME_LOWER MATCHES "realtek")
-	set(PLATFORM_PIPELINE_SOURCE src/vts_realtek_pipeline_management.cpp)
+	set(PLATFORM_VERIFICATION_SOURCE src/vts_realtek_verification.cpp)
 	set(L4_COMPILED_PLATFORM "realtek")
 else()
 	message(FATAL_ERROR "Unsupported platform '${L4_PLATFORM_NAME}' in ${PLATFORM_CONFIG_FILE}")
 endif()
-message(STATUS "Building L4 pipeline implementation for ${L4_COMPILED_PLATFORM}")
+message(STATUS "Building L4 pipeline and verification for ${L4_COMPILED_PLATFORM}")
 
-# The common harness and selected platform source make one executable.
+# The common harness and selected platform verification source make one executable.
 set(AUDIO_DECODER_SOURCES
 	src/vts_main.cpp
 	src/vts_media_framework.cpp
@@ -121,7 +120,6 @@ set(AUDIO_DECODER_SOURCES
 	src/vts_pipeline_management.cpp
 	src/vts_verification.cpp
 	src/vts_test_config.cpp
-	${PLATFORM_PIPELINE_SOURCE}
 	${PLATFORM_VERIFICATION_SOURCE}
 )
 
@@ -130,10 +128,19 @@ add_executable(l4-rdk-audio-video ${AUDIO_DECODER_SOURCES})
 target_compile_features(l4-rdk-audio-video PRIVATE cxx_std_17)
 target_compile_definitions(l4-rdk-audio-video PRIVATE
 	L4_DEFAULT_CONFIG_PATH="${L4_CONFIG_INSTALL_PATH}"
+	L4_COMPILED_PLATFORM_NAME="${L4_COMPILED_PLATFORM}"
 )
 if(L4_COMPILED_PLATFORM STREQUAL "amlogic")
 	target_compile_definitions(l4-rdk-audio-video PRIVATE
 		L4_AMLOGIC_PLATFORM
+	)
+elseif(L4_COMPILED_PLATFORM STREQUAL "broadcom")
+	target_compile_definitions(l4-rdk-audio-video PRIVATE
+		L4_BROADCOM_PLATFORM
+	)
+elseif(L4_COMPILED_PLATFORM STREQUAL "realtek")
+	target_compile_definitions(l4-rdk-audio-video PRIVATE
+		L4_REALTEK_PLATFORM
 	)
 endif()
 target_include_directories(l4-rdk-audio-video PRIVATE

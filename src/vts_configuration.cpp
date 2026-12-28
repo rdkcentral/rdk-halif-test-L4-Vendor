@@ -22,7 +22,9 @@
  */
 #include "vts_configuration.h"
 
+#include <algorithm>
 #include <array>
+#include <cctype>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -79,6 +81,25 @@ std::string requiredString(ut_kvp_instance_t *document,
     return value.data();
 } // end requiredString
 
+/**
+ * @brief Reads an optional string key. A missing or empty key gives an
+ *        empty string instead of an error.
+ */
+std::string optionalString(ut_kvp_instance_t *document,
+                           const std::string &key)
+{
+    std::array<char, UT_KVP_MAX_ELEMENT_SIZE> value{};
+    if (ut_kvp_getStringField(document, key.c_str(), value.data(),
+                              value.size()) != UT_KVP_STATUS_SUCCESS) {
+        return "";
+    } // end if
+    if (value.back() != '\0') {
+        throw std::runtime_error(
+            "Configuration value exceeds UT KVP limit: " + key);
+    } // end if
+    return value.data();
+} // end optionalString
+
 } // namespace
 
 
@@ -105,6 +126,15 @@ L4Configuration_t ConfigurationLayer_t::load(const std::string &path)
         requiredString(document.get(), "elements.audio_sink");
     configuration.videoSink =
         requiredString(document.get(), "elements.video_sink");
+    // Platform key is lower-cased, matching the pipeline layer's check.
+    std::string platformKey = configuration.platform;
+    std::transform(platformKey.begin(), platformKey.end(),
+                   platformKey.begin(), [](unsigned char character) {
+                       return static_cast<char>(
+                           std::tolower(character));
+                   });
+    configuration.videoSinkCaps =
+        optionalString(document.get(), "sink_caps." + platformKey);
     configuration.volume =
         std::stod(requiredString(document.get(), "playback.volume"));
     configuration.bMute =

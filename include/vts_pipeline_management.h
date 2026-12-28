@@ -18,28 +18,27 @@
  */
 
 /** @file vts_pipeline_management.h
- * @brief Declares common pipeline assembly.
+ * @brief Declares common pipeline assembly and construction.
  */
 #ifndef VTS_PIPELINE_MANAGEMENT_H
 #define VTS_PIPELINE_MANAGEMENT_H
 
 #include "vts_configuration.h"
-#include "vts_pipeline_management_interface.h"
+#include "vts_verification.h"
 #include <gst/gst.h>
 #include <string>
 
-
 /** Coordinates codec detection, platform checks, and pipeline creation.
+ * Platform-specific configuration is loaded from YAML; pipeline logic
+ * is generic for all supported platforms.
  */
 class PipelineManagementLayer_t {
   public:
-    /** Creates the platform implementation selected during CMake
-     * configuration. */
+    /** Creates the pipeline management coordinator. */
     PipelineManagementLayer_t();
 
     /**
-     * @brief Creates the GStreamer pipeline for one scenario file
-     *        through the platform implementation.
+     * @brief Creates the GStreamer pipeline for one scenario file.
      *
      * @param configuration Test configuration for the run.
      * @param fileUri Media file path or URI.
@@ -54,8 +53,8 @@ class PipelineManagementLayer_t {
                               GError **error) const;
 
   private:
-    std::unique_ptr<PipelineManagementInterface_t>
-        platformPipelineManagement;
+    /** Returns the platform name defined at CMake configure time. */
+    std::string platform_name() const;
 };
 
 #endif // VTS_PIPELINE_MANAGEMENT_H

@@ -39,9 +39,6 @@ struct DetectedVideoInfo_t {
     bool bHasAudio = false;  // True when the file has an audio stream
     /** True when the file contains at least one video stream. */
     bool bHasVideo = false;  // True when the file has a video stream
-    /** GStreamer encoded caps name of the first video stream; empty
-     * when the codec is unsupported. */
-    std::string capsName;  // Caps name of the video stream
     /** Coded width of the first video stream in pixels. */
     int width = 0;  // Video width in pixels
     /** Coded height of the first video stream in pixels. */
@@ -74,16 +71,6 @@ class MediaStreamDetector_t {
 };
 
 
-/**
- * @brief Checks that the sink element accepts the caps of the media
- *        codec.
- *
- * @param sinkName Sink element name.
- * @param media Media information from the probe.
- */
-void verifySinkSupportsCodec(const std::string &sinkName,
-                             const MediaInfo_t &media);
-
 /** Outcome and detail of one normal-playback check. */
 struct NormalPlaybackCheck_t {
     bool bPassed = false;  // True when the check passed
@@ -100,7 +87,15 @@ struct NormalPlaybackResult_t {
     NormalPlaybackCheck_t decoderDropCount;  // Decoder drop result
     NormalPlaybackCheck_t decoderFrameErrorCount;  // Frame error result
     NormalPlaybackCheck_t decoderHardwareErrorCount;  // HW error result
+    NormalPlaybackCheck_t decoderDrops;  // Broadcom decoder drops
+    NormalPlaybackCheck_t decoderErrors;  // Broadcom decoder errors
+    NormalPlaybackCheck_t decoderOverflows;  // Broadcom decoder overflows
+    NormalPlaybackCheck_t decoderInputErrors;  // Broadcom input errors
+    NormalPlaybackCheck_t realtekDecoderDropped;  // Realtek decoder dropped
+    NormalPlaybackCheck_t realtekDecoderErrors;  // Realtek decoder errors
+    NormalPlaybackCheck_t realtekDecoderOverflows;  // Realtek decoder overflows
     NormalPlaybackCheck_t caps;  // Negotiated caps check result
+    NormalPlaybackCheck_t sinkInputCaps;  // Sink input vs platform caps
     NormalPlaybackCheck_t bufferFlow;  // Buffer flow check result
     NormalPlaybackCheck_t bufferStatus;  // Buffer status check result
     NormalPlaybackCheck_t avSync;  // Audio/video sync check result
@@ -119,11 +114,17 @@ struct NormalPlaybackResult_t {
         return decoderLifecycle.bPassed && decoderDimensions.bPassed &&
                decoderDropCount.bPassed &&
                decoderFrameErrorCount.bPassed &&
-               decoderHardwareErrorCount.bPassed && caps.bPassed &&
+               decoderHardwareErrorCount.bPassed && decoderDrops.bPassed &&
+               decoderErrors.bPassed && decoderOverflows.bPassed &&
+               decoderInputErrors.bPassed &&
+               realtekDecoderDropped.bPassed &&
+               realtekDecoderErrors.bPassed &&
+               realtekDecoderOverflows.bPassed &&
+               caps.bPassed &&
                bufferFlow.bPassed && bufferStatus.bPassed &&
                avSync.bPassed && completion.bPassed &&
                pipelineState.bPassed && audioCaps.bPassed &&
-               audioDuration.bPassed;
+               audioDuration.bPassed && sinkInputCaps.bPassed;
     } // end overallPass
 };
 
@@ -145,6 +146,27 @@ struct PlaybackObservations_t {
     NormalPlaybackCheck_t decoderHardwareErrorCount{
         false, "Decoder hardware error count was not obtained during "
                "playback"};
+    bool bDecoderDropsObserved = false;  // Broadcom drops observed
+    NormalPlaybackCheck_t decoderDrops{
+        false, "Broadcom decoder drop count was not obtained during playback"};
+    bool bDecoderErrorsObserved = false;  // Broadcom errors observed
+    NormalPlaybackCheck_t decoderErrors{
+        false, "Broadcom decoder error count was not obtained during playback"};
+    bool bDecoderOverflowsObserved = false;  // Broadcom overflows observed
+    NormalPlaybackCheck_t decoderOverflows{
+        false, "Broadcom decoder overflow count was not obtained during playback"};
+    bool bDecoderInputErrorsObserved = false;  // Broadcom input errors observed
+    NormalPlaybackCheck_t decoderInputErrors{
+        false, "Broadcom decoder input error count was not obtained during playback"};
+    bool bRealtekDecoderDroppedObserved = false;  // Realtek dropped observed
+    NormalPlaybackCheck_t realtekDecoderDropped{
+        false, "Realtek decoder dropped count was not obtained during playback"};
+    bool bRealtekDecoderErrorsObserved = false;  // Realtek errors observed
+    NormalPlaybackCheck_t realtekDecoderErrors{
+        false, "Realtek decoder error count was not obtained during playback"};
+    bool bRealtekDecoderOverflowsObserved = false;  // Realtek overflows observed
+    NormalPlaybackCheck_t realtekDecoderOverflows{
+        false, "Realtek decoder overflow count was not obtained during playback"};
     bool bReachedEos = false;  // True when end of stream was reached
     bool bPipelineReachedPlaying = false;  // Pipeline reached PLAYING
     std::vector<GstState> sinkStateHistory;
@@ -194,6 +216,18 @@ struct PlaybackObservations_t {
     std::uint32_t expectedDurationS = 0;  // Expected duration (s)
     std::uint64_t validateCriticalReportCount = 0;  // Critical reports
 };
+
+/**
+ * @brief Checks that the sink received the caps declared for the
+ *        platform in platform.yaml. Runs after playback.
+ *
+ * @param observations Observations recorded during playback.
+ * @param declaredCaps Declared sink input caps; empty skips the check.
+ * @return Check result.
+ */
+NormalPlaybackCheck_t verifySinkSupportsCodec(
+    const PlaybackObservations_t &observations,
+    const std::string &declaredCaps);
 
 /** Evaluates the playback checks from one run's observations. */
 class NormalPlaybackChecks_t {

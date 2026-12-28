@@ -41,6 +41,14 @@
 #include "vts_amlogic_verification.h"
 #endif
 
+#ifdef L4_BROADCOM_PLATFORM
+#include "vts_broadcom_verification.h"
+#endif
+
+#ifdef L4_REALTEK_PLATFORM
+#include "vts_realtek_verification.h"
+#endif
+
 #include <gst/gst.h>
 #include <gst/validate/validate.h>
 
@@ -121,6 +129,7 @@ struct RunContext_t {
     /** Audio sink buffers and their PTS, used by the audio duration
      * check. */
     ScenarioTimeline_t audioTimeline;  // Timeline of audio events
+    bool bWatchdogFired = false;  // True when watchdog timeout fired
 };
 
 
@@ -221,6 +230,170 @@ void poll_decoder_error_counts(RunContext_t *context)
     (void)context;
 #endif
 } // end poll_decoder_error_counts
+
+
+/**
+ * @brief Records the decoder drop check on Broadcom builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_broadcom_decoder_drops(RunContext_t *context)
+{
+#ifdef L4_BROADCOM_PLATFORM
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
+        return;
+    } // end if
+    const auto check =
+        validateBroadcomDecoderDrops(context->uiAllowedDecoderDrops);
+    auto &observations = context->observations;
+    if (observations.bDecoderDropsObserved == false ||
+        observations.decoderDrops.bPassed == true) {
+        if (check.bAvailable == true ||
+            observations.bDecoderDropsObserved == false) {
+            observations.decoderDrops = {check.bPassed,
+                                         check.detail};
+        } // end if
+    } // end if
+    observations.bDecoderDropsObserved =
+        observations.bDecoderDropsObserved || check.bAvailable;
+#else
+    (void)context;
+#endif
+} // end poll_broadcom_decoder_drops
+
+
+/**
+ * @brief Records the decoder error checks on Broadcom builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_broadcom_decoder_errors(RunContext_t *context)
+{
+#ifdef L4_BROADCOM_PLATFORM
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
+        return;
+    } // end if
+    auto &observations = context->observations;
+    
+    // Validate decoder errors
+    const auto errorsCheck = validateBroadcomDecoderErrors();
+    if ((observations.bDecoderErrorsObserved == false ||
+         observations.decoderErrors.bPassed == true) &&
+        (errorsCheck.bAvailable == true ||
+         observations.bDecoderErrorsObserved == false)) {
+        observations.decoderErrors = {errorsCheck.bPassed,
+                                      errorsCheck.detail};
+    } // end if
+    observations.bDecoderErrorsObserved =
+        observations.bDecoderErrorsObserved || errorsCheck.bAvailable;
+    
+    // Validate decoder overflows
+    const auto overflowsCheck = validateBroadcomDecoderOverflows();
+    if ((observations.bDecoderOverflowsObserved == false ||
+         observations.decoderOverflows.bPassed == true) &&
+        (overflowsCheck.bAvailable == true ||
+         observations.bDecoderOverflowsObserved == false)) {
+        observations.decoderOverflows = {overflowsCheck.bPassed,
+                                         overflowsCheck.detail};
+    } // end if
+    observations.bDecoderOverflowsObserved =
+        observations.bDecoderOverflowsObserved || overflowsCheck.bAvailable;
+    
+    // Validate decoder input errors
+    const auto inputErrorsCheck = validateBroadcomDecoderInputErrors();
+    if ((observations.bDecoderInputErrorsObserved == false ||
+         observations.decoderInputErrors.bPassed == true) &&
+        (inputErrorsCheck.bAvailable == true ||
+         observations.bDecoderInputErrorsObserved == false)) {
+        observations.decoderInputErrors = {inputErrorsCheck.bPassed,
+                                           inputErrorsCheck.detail};
+    } // end if
+    observations.bDecoderInputErrorsObserved =
+        observations.bDecoderInputErrorsObserved || inputErrorsCheck.bAvailable;
+#else
+    (void)context;
+#endif
+} // end poll_broadcom_decoder_errors
+
+
+/**
+ * @brief Records the decoder dropped-frame check on Realtek builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_realtek_decoder_dropped(RunContext_t *context)
+{
+#ifdef L4_REALTEK_PLATFORM
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
+        return;
+    } // end if
+    const auto check =
+        validateRealtekDecoderDropped(context->uiAllowedDecoderDrops);
+    auto &observations = context->observations;
+    if (observations.bRealtekDecoderDroppedObserved == false ||
+        observations.realtekDecoderDropped.bPassed == true) {
+        if (check.bAvailable == true ||
+            observations.bRealtekDecoderDroppedObserved == false) {
+            observations.realtekDecoderDropped = {check.bPassed,
+                                                  check.detail};
+        } // end if
+    } // end if
+    observations.bRealtekDecoderDroppedObserved =
+        observations.bRealtekDecoderDroppedObserved || check.bAvailable;
+#else
+    (void)context;
+#endif
+} // end poll_realtek_decoder_dropped
+
+
+/**
+ * @brief Records the decoder error and overflow checks on Realtek builds.
+ *        Does nothing on other platforms.
+ *
+ * @param context Run state, updated in place.
+ */
+void poll_realtek_decoder_errors_and_overflows(RunContext_t *context)
+{
+#ifdef L4_REALTEK_PLATFORM
+    if (context->expectedMedia.bHasVideo == false ||
+        context->observations.bPipelineReachedPlaying == false) {
+        return;
+    } // end if
+    auto &observations = context->observations;
+    
+    // Validate decoder errors
+    const auto errorsCheck = validateRealtekDecoderErrors();
+    if ((observations.bRealtekDecoderErrorsObserved == false ||
+         observations.realtekDecoderErrors.bPassed == true) &&
+        (errorsCheck.bAvailable == true ||
+         observations.bRealtekDecoderErrorsObserved == false)) {
+        observations.realtekDecoderErrors = {errorsCheck.bPassed,
+                                             errorsCheck.detail};
+    } // end if
+    observations.bRealtekDecoderErrorsObserved =
+        observations.bRealtekDecoderErrorsObserved || errorsCheck.bAvailable;
+    
+    // Validate decoder overflows
+    const auto overflowsCheck = validateRealtekDecoderOverflows();
+    if ((observations.bRealtekDecoderOverflowsObserved == false ||
+         observations.realtekDecoderOverflows.bPassed == true) &&
+        (overflowsCheck.bAvailable == true ||
+         observations.bRealtekDecoderOverflowsObserved == false)) {
+        observations.realtekDecoderOverflows = {overflowsCheck.bPassed,
+                                                overflowsCheck.detail};
+    } // end if
+    observations.bRealtekDecoderOverflowsObserved =
+        observations.bRealtekDecoderOverflowsObserved || overflowsCheck.bAvailable;
+#else
+    (void)context;
+#endif
+} // end poll_realtek_decoder_errors_and_overflows
 
 } // namespace
 
@@ -372,6 +545,10 @@ gboolean handle_bus_message(GstBus *, GstMessage *message,
         poll_decoder_dimensions(context);
         poll_decoder_drop_count(context);
         poll_decoder_error_counts(context);
+        poll_broadcom_decoder_drops(context);
+        poll_broadcom_decoder_errors(context);
+        poll_realtek_decoder_dropped(context);
+        poll_realtek_decoder_errors_and_overflows(context);
         observations.bReachedEos = true;
         g_main_loop_quit(context->loop);
         break;
@@ -396,6 +573,10 @@ gboolean handle_bus_message(GstBus *, GstMessage *message,
         poll_decoder_dimensions(context);
         poll_decoder_drop_count(context);
         poll_decoder_error_counts(context);
+        poll_broadcom_decoder_drops(context);
+        poll_broadcom_decoder_errors(context);
+        poll_realtek_decoder_dropped(context);
+        poll_realtek_decoder_errors_and_overflows(context);
         gst_element_set_state(context->pipeline, requested_state);
         if (requested_state == GST_STATE_NULL) {
             g_main_loop_quit(context->loop);
@@ -454,6 +635,7 @@ gboolean handle_watchdog(gpointer data)
     UT_LOG("DEBUG hook: handle_watchdog invoked");
     UT_LOG_ERROR("Scenario did not finish within its time limit");
     context->observations.bFailed = true;
+    context->bWatchdogFired = true;  // Mark that watchdog fired
     g_main_loop_quit(context->loop);
     return G_SOURCE_REMOVE;
 } // end handle_watchdog
@@ -821,15 +1003,6 @@ bool runScenarioFile(const L4Configuration_t &configuration,
     g_clear_error(&pParse_error);
 
     GstObjectPtr_t<GstElement> sink(videoSinkOf(pipeline.get()));
-    if (mediaInfo.bHasVideo == true && sink != nullptr &&
-        configuration.videoSink.empty() == false) {
-        try {
-            verifySinkSupportsCodec(configuration.videoSink, mediaInfo);
-        } catch (const std::exception &error) {
-            UT_LOG_ERROR("%s: %s", label.c_str(), error.what());
-            return false;
-        }
-    } // end if
 
     GstObjectPtr_t<GstValidateMonitor> monitor(
         gst_validate_monitor_factory_create(GST_OBJECT(pipeline.get()),
@@ -934,7 +1107,10 @@ bool runScenarioFile(const L4Configuration_t &configuration,
     } // end if
 
     context.observations.bRecordStateChanges = false;
-    g_source_remove(watchdog);
+    // Only remove watchdog if it hasn't already fired (to avoid double-removal)
+    if (context.bWatchdogFired == false) {
+        g_source_remove(watchdog);
+    } // end if
     g_source_remove(sampleId);
     poll_sink_stats(&context);
     poll_decoder_dimensions(&context);
@@ -968,13 +1144,21 @@ bool runScenarioFile(const L4Configuration_t &configuration,
                                          mediaInfo,
                                          expectedVideoFrames);
     log_check(label, "decoder_lifecycle", result.decoderLifecycle);
-    log_check(label, "decoder_dimensions", result.decoderDimensions);
-    log_check(label, "decoder_drop_count", result.decoderDropCount);
-    log_check(label, "decoder_frame_error_count",
+    log_check(label, "decoder_dimensions(Amlogic)", result.decoderDimensions);
+    log_check(label, "decoder_drop_count(Amlogic)", result.decoderDropCount);
+    log_check(label, "decoder_frame_error_count(Amlogic)",
               result.decoderFrameErrorCount);
-    log_check(label, "decoder_hardware_error_count",
+    log_check(label, "decoder_hardware_error_count(Amlogic)",
               result.decoderHardwareErrorCount);
+    log_check(label, "decoder_drops(Broadcom)", result.decoderDrops);
+    log_check(label, "decoder_errors(Broadcom)", result.decoderErrors);
+    log_check(label, "decoder_overflows(Broadcom)", result.decoderOverflows);
+    log_check(label, "decoder_input_errors(Broadcom)", result.decoderInputErrors);
+    log_check(label, "decoder_dropped(Realtek)", result.realtekDecoderDropped);
+    log_check(label, "decoder_errors(Realtek)", result.realtekDecoderErrors);
+    log_check(label, "decoder_overflows(Realtek)", result.realtekDecoderOverflows);
     log_check(label, "caps", result.caps);
+    log_check(label, "sink_input_caps", result.sinkInputCaps);
     log_check(label, "buffer_flow", result.bufferFlow);
     log_check(label, "buffer_status", result.bufferStatus);
     log_check(label, "av_sync", result.avSync);
