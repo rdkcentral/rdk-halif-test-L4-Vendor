@@ -31,7 +31,7 @@
   - [Validation-Pre-Conditions](#validation-pre-conditions)
   - [Additional-validation-methods](#Additional-validation-methods)
 - [Metrics to be validated](#metrics-to-be-validated)
-  - [Metrics to be discussed with SKY Team](#metrics-to-be-discussed-with-sky-team)
+  - [Metrics to be discussed with Platform Team](#metrics-to-be-discussed-with-platform-team)
 - [Gst-validate-launcher Metrics being validated](#gst-validate-launcher-metrics-being-validated)
 
 ## Overview
@@ -483,7 +483,7 @@ Provide a standardized set of metrics and validation parameters used to assess m
 | Video Format | output_bit_depth | Generic / SoC | Expected 10-bit for applicable HDR formats | Prevents unintended 10-bit → 8-bit conversion. |
 | Video Format | output_pixel_format | Generic / SoC | Expected format (e.g. P010) | Verifies decoder/display HDR buffer format. |
 
-### Metrics to be discussed with SKY Team
+### Metrics to be discussed with Platform Team
 
 | Category | Metric / Parameter | Type | Is currently available in RDK |
 | --- | --- | --- |---|

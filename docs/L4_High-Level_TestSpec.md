@@ -25,7 +25,7 @@
 This document describes the L4 Audio-Video (AV) pipeline test framework: how a test is defined, how the Python RAFT host runs it on a device, how the device binary parses its configuration and plays the stream, and how results are reported. After reading it, an integration engineer should be able to add a test to the configuration, select suites from the host, and understand what the framework verifies today and what it does not.
 
 ### 1.2 Scope
-The framework runs the 85 test cases of [L4 Test Cases](L4_Test_Cases.md) as six UT Core tests, one per use case: `NormalPlayback`, `PauseResume`, `TrickModes`, `Seek`, `AdaptiveBitrate` and `MetadataPropagation`.
+Please refer [L4 Test Cases](L4_Test_Cases.md).
 
 ### 1.3 Terms and abbreviations
 

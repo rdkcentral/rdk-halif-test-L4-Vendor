@@ -1,10 +1,10 @@
 # L4 stream mapping: test cases to Polaris stream paths
 
-Source: `docs/L4_Test_Cases.md` (stream column) and the Polaris `streams_config` files. Generated for review by the Sky team.
+Source: `docs/L4_Test_Cases.md` (stream column) and the Polaris `streams_config` files.
 
 Status meanings:
 - **Exact**: the stream name in the test case document matches a Polaris stream. The Polaris relative path is the download path under `stream_download_path`.
-- **Not in Polaris**: the name is not in the Polaris list. Sky must confirm the correct file name or the path.
+- **Not in Polaris**: the name is not in the Polaris list.
 
 Totals: 85 test cases, 42 exact, 43 not in Polaris.
 
