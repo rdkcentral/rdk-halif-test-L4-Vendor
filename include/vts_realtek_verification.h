@@ -72,4 +72,13 @@ RealtekDecoderErrorsCheck_t validateRealtekDecoderErrors();
  */
 RealtekDecoderOverflowsCheck_t validateRealtekDecoderOverflows();
 
+
+/**
+ * @brief Logs the difference between total video frames and decoded frames
+ *        as a warning (informational only, not a pass/fail criteria).
+ *
+ * @param mediaPath Path to the media file.
+ */
+void logRealtekDecoderFrameCountDifference(const std::string &mediaPath);
+
 #endif // VTS_REALTEK_VERIFICATION_H

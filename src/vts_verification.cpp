@@ -354,6 +354,8 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkDecoderLifecycle(
                 "Sink reported a decode error (decode-error-callback "
                 "code=" +
                     std::to_string(observations.uiSinkDecodeErrorCode) +
+                    ", count=" +
+                    std::to_string(observations.uiSinkDecodeErrorCount) +
                     ")"};
     } // end if
     const auto &states = observations.sinkStateHistory;
@@ -567,6 +569,8 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkAvSync(
         return {false,
                 "Sink reported a PTS error (pts-error-callback code=" +
                     std::to_string(observations.uiSinkPtsErrorCode) +
+                    ", count=" +
+                    std::to_string(observations.uiSinkPtsErrorCount) +
                     ")"};
     } // end if
     return {true,
@@ -729,4 +733,80 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkCompletion(
     } // end if
     return {true, "Reached EOS"};
 } // end checkCompletion
+
+
+/**
+ * @brief Gets the total number of video frames in a media file using
+ *        libavformat (FFmpeg library).
+ *
+ * @param mediaPath Path to the media file.
+ * @return Total video frames, or 0 if unavailable or on error.
+ */
+std::uint64_t getVideoFrameCount(const std::string &mediaPath)
+{
+    AVFormatContext *pFormatContext = nullptr;
+    const int openResult = avformat_open_input(
+        &pFormatContext, mediaPath.c_str(), nullptr, nullptr);
+    if (openResult < 0) {
+        UT_LOG("WARNING: Could not open media file to get frame count");
+        return 0;
+    } // end if
+    const auto closeInput = [](AVFormatContext *context) {
+        avformat_close_input(&context);
+    };
+    std::unique_ptr<AVFormatContext, decltype(closeInput)> input(
+        pFormatContext, closeInput);
+
+    const int streamResult =
+        avformat_find_stream_info(input.get(), nullptr);
+    if (streamResult < 0) {
+        UT_LOG("WARNING: Could not read media streams to get frame count");
+        return 0;
+    } // end if
+
+    // Find the first video stream
+    int videoStreamIndex = -1;  // Index of the first video stream
+    for (unsigned int index = 0; index < input->nb_streams; ++index) {
+        const AVStream *stream = input->streams[index];
+        // Skip attached pictures (cover art)
+        if ((stream->disposition & AV_DISPOSITION_ATTACHED_PIC) != 0) {
+            continue;
+        } // end if
+        if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            videoStreamIndex = index;
+            break;
+        } // end if
+    } // end for
+
+    if (videoStreamIndex < 0) {
+        UT_LOG("WARNING: No video stream found in media file");
+        return 0;
+    } // end if
+
+    const AVStream *videoStream = input->streams[videoStreamIndex];
+    
+    // Try to get frame count from stream metadata
+    if (videoStream->nb_frames > 0) {
+        return static_cast<std::uint64_t>(videoStream->nb_frames);
+    } // end if
+
+    // Fallback: calculate from duration and framerate
+    if (input->duration > 0) {
+        const double durationS = static_cast<double>(input->duration) /
+                                 static_cast<double>(AV_TIME_BASE);
+        const AVRational rate = videoStream->avg_frame_rate.num > 0
+                                    ? videoStream->avg_frame_rate
+                                    : videoStream->r_frame_rate;
+        if (rate.num > 0 && rate.den > 0) {
+            const double framerate = static_cast<double>(rate.num) /
+                                     static_cast<double>(rate.den);
+            const std::uint64_t frameCount =
+                static_cast<std::uint64_t>(durationS * framerate + 0.5);
+            return frameCount;
+        } // end if
+    } // end if
+
+    UT_LOG("WARNING: Could not determine total frame count from media file");
+    return 0;
+} // end getVideoFrameCount
 // End vts_verification.cpp

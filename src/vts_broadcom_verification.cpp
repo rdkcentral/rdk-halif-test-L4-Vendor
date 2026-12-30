@@ -21,10 +21,12 @@
  * @brief Validates Broadcom decoder properties during playback.
  */
 #include "vts_broadcom_verification.h"
+#include "vts_verification.h"
 
 #include <fstream>
 #include <regex>
 #include <string>
+#include <ut_log.h>
 
 namespace {
 
@@ -231,4 +233,53 @@ BroadcomDecoderInputErrorsCheck_t validateBroadcomDecoderInputErrors()
                                                  "Decoder input error count");
     return {check.bAvailable, check.bPassed, check.detail};
 } // end validateBroadcomDecoderInputErrors
+
+
+/**
+ * @brief Logs the difference between total video frames and decoded frames
+ *        as a warning (informational only, not a pass/fail criteria).
+ *
+ * @param mediaPath Path to the media file.
+ */
+void logBroadcomDecoderFrameCountDifference(const std::string &mediaPath)
+{
+    // Get total frames using FFmpeg library (via utility function)
+    std::uint64_t totalFrames = getVideoFrameCount(mediaPath);
+    if (totalFrames == 0) {
+        UT_LOG("WARNING: Could not determine total frame count from media");
+        return;
+    } // end if
+    
+    // Get decoded frames from /proc/brcm/video_decoder
+    std::string statusContent;  // Decoder status file content
+    if (readDecoderStatus(statusContent) == false) {
+        UT_LOG("WARNING: Could not read decoder status to compare frame counts");
+        return;
+    } // end if
+    
+    std::string patternStr = R"(\b)" + std::string("decoded") + R"(=([0-9]+))";
+    const std::regex decodePattern(patternStr, std::regex::icase);
+    std::smatch metricMatch;  // Regex match of decoded frames
+    if (std::regex_search(statusContent, metricMatch, decodePattern) == false) {
+        UT_LOG("WARNING: Decoded frame count not found in /proc/brcm/video_decoder");
+        return;
+    } // end if
+    
+    std::uint64_t decodedFrames = 0;  // Decoded frames from proc file
+    try {
+        decodedFrames = std::stoull(metricMatch[1].str());
+    } catch (const std::exception &) {
+        UT_LOG("WARNING: Could not parse decoded frame count");
+        return;
+    } // end try
+    
+    // Log the difference
+    std::int64_t difference = static_cast<std::int64_t>(totalFrames) - 
+                              static_cast<std::int64_t>(decodedFrames);
+    UT_LOG("WARNING: Broadcom decoder frame count difference: total=%llu, "
+           "decoded=%llu, difference=%lld frames",
+           static_cast<unsigned long long>(totalFrames),
+           static_cast<unsigned long long>(decodedFrames),
+           static_cast<long long>(difference));
+} // end logBroadcomDecoderFrameCountDifference
 // End vts_broadcom_verification.cpp

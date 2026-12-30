@@ -179,10 +179,12 @@ struct PlaybackObservations_t {
     bool bFirstFrameSeen = false;  // True when the first frame was seen
     bool bSinkDecodeErrorSignalConnected = false;  // Error signal set
     bool bSinkDecodeErrorDetected = false;  // Sink decode error seen
-    unsigned int uiSinkDecodeErrorCode = 0;  // Sink decode error code
+    unsigned int uiSinkDecodeErrorCode = 0;  // Sink decode error code (first)
+    unsigned int uiSinkDecodeErrorCount = 0;  // Sink decode error count
     bool bSinkPtsErrorSignalConnected = false;  // PTS-error signal set
     bool bSinkPtsErrorDetected = false;  // Sink PTS error seen
-    unsigned int uiSinkPtsErrorCode = 0;  // Sink PTS error code
+    unsigned int uiSinkPtsErrorCode = 0;  // Sink PTS error code (first)
+    unsigned int uiSinkPtsErrorCount = 0;  // Sink PTS error count
     std::uint64_t sinkBufferUnderflowCount = 0;  // Sink underflow count
     bool bUnderflowSignalConnected = false;  // Underflow signal set
     bool bSinkStatsAvailable = false;  // Sink statistics available
@@ -453,6 +455,16 @@ void on_buffer_underflow(GstElement *sink, guint count, gpointer unused,
  * @return TRUE to keep sampling.
  */
 gboolean sample_sink_stats(gpointer data);
+
+
+/**
+ * @brief Gets the total number of video frames in a media file using
+ *        libavformat (FFmpeg library).
+ *
+ * @param mediaPath Path to the media file.
+ * @return Total video frames, or 0 if unavailable or on error.
+ */
+std::uint64_t getVideoFrameCount(const std::string &mediaPath);
 
 #endif // VTS_VERIFICATION_H
 // End vts_verification.h

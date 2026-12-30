@@ -16,7 +16,6 @@
  * implied. See the License for the specific language governing
  * permissions and limitations under the License.
  */
-
 /** @file vts_broadcom_verification.h
  * @brief Broadcom-specific decoder status access.
  */
@@ -88,6 +87,15 @@ struct BroadcomDecoderInputErrorsCheck_t {
  * @return Check result.
  */
 BroadcomDecoderInputErrorsCheck_t validateBroadcomDecoderInputErrors();
+
+
+/**
+ * @brief Logs the difference between total video frames and decoded frames
+ *        as a warning (informational only, not a pass/fail criteria).
+ *
+ * @param mediaPath Path to the media file.
+ */
+void logBroadcomDecoderFrameCountDifference(const std::string &mediaPath);
 
 #endif // VTS_BROADCOM_VERIFICATION_H
 // End vts_broadcom_verification.h

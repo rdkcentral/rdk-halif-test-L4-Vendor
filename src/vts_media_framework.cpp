@@ -724,8 +724,13 @@ void on_pts_error(GstElement *, guint errorCode, gpointer,
         static_cast<RunContext_t *>(data)->observations;
     UT_LOG("DEBUG signal: pts-error-callback invoked, code=%u",
            errorCode);
+    // Store first error code only (don't overwrite)
+    if (observations.bSinkPtsErrorDetected == false) {
+        observations.uiSinkPtsErrorCode = errorCode;
+    } // end if
+    // Count all occurrences
+    observations.uiSinkPtsErrorCount++;
     observations.bSinkPtsErrorDetected = true;
-    observations.uiSinkPtsErrorCode = errorCode;
 } // end on_pts_error
 
 
@@ -742,8 +747,13 @@ void on_decode_error(GstElement *, guint errorCode, gpointer,
         static_cast<RunContext_t *>(data)->observations;
     UT_LOG("DEBUG signal: decode-error-callback invoked, code=%u",
            errorCode);
+    // Store first error code only (don't overwrite)
+    if (observations.bSinkDecodeErrorDetected == false) {
+        observations.uiSinkDecodeErrorCode = errorCode;
+    } // end if
+    // Count all occurrences
+    observations.uiSinkDecodeErrorCount++;
     observations.bSinkDecodeErrorDetected = true;
-    observations.uiSinkDecodeErrorCode = errorCode;
 } // end on_decode_error
 
 
@@ -1154,9 +1164,15 @@ bool runScenarioFile(const L4Configuration_t &configuration,
     log_check(label, "decoder_errors(Broadcom)", result.decoderErrors);
     log_check(label, "decoder_overflows(Broadcom)", result.decoderOverflows);
     log_check(label, "decoder_input_errors(Broadcom)", result.decoderInputErrors);
+#ifdef L4_BROADCOM_PLATFORM
+    logBroadcomDecoderFrameCountDifference(absoluteMedia);
+#endif
     log_check(label, "decoder_dropped(Realtek)", result.realtekDecoderDropped);
     log_check(label, "decoder_errors(Realtek)", result.realtekDecoderErrors);
     log_check(label, "decoder_overflows(Realtek)", result.realtekDecoderOverflows);
+#ifdef L4_REALTEK_PLATFORM
+    logRealtekDecoderFrameCountDifference(absoluteMedia);
+#endif
     log_check(label, "caps", result.caps);
     log_check(label, "sink_input_caps", result.sinkInputCaps);
     log_check(label, "buffer_flow", result.bufferFlow);
