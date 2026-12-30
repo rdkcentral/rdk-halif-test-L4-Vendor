@@ -227,6 +227,9 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
         result.decoderErrors = notApplicable;
         result.decoderOverflows = notApplicable;
         result.decoderInputErrors = notApplicable;
+        result.realtekDecoderDropped = notApplicable;
+        result.realtekDecoderErrors = notApplicable;
+        result.realtekDecoderOverflows = notApplicable;
         result.decoderLifecycle = notApplicable;
         result.caps = notApplicable;
         result.bufferFlow = notApplicable;
@@ -791,9 +794,13 @@ std::uint64_t getVideoFrameCount(const std::string &mediaPath)
     } // end if
 
     // Fallback: calculate from duration and framerate
-    if (input->duration > 0) {
-        const double durationS = static_cast<double>(input->duration) /
-                                 static_cast<double>(AV_TIME_BASE);
+    if (videoStream->duration > 0 &&
+        videoStream->time_base.num > 0 &&
+        videoStream->time_base.den > 0) {
+        const double durationS =
+            static_cast<double>(videoStream->duration) *
+            static_cast<double>(videoStream->time_base.num) /
+            static_cast<double>(videoStream->time_base.den);
         const AVRational rate = videoStream->avg_frame_rate.num > 0
                                     ? videoStream->avg_frame_rate
                                     : videoStream->r_frame_rate;
