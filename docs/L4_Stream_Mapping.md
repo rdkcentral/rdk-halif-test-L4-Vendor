@@ -3,7 +3,7 @@
 Source: `docs/L4_Test_Cases.md` (stream column) and the Polaris `streams_config` files.
 
 Status meanings:
-- **Exact**: the stream name in the test case document matches a Polaris stream. The Polaris relative path is the download path under `stream_download_path`.
+- **Exact**: the stream name in the test case document matches a Polaris stream. The Polaris relative path is appended to `streams_download_url` in `vts_deviceConfig.yml`.
 - **Not in Polaris**: the name is not in the Polaris list.
 
 Totals: 85 test cases, 42 exact, 43 not in Polaris.

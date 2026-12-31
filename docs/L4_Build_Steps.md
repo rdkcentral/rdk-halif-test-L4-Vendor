@@ -85,23 +85,18 @@ git clone https://github.com/rdkcentral/rdk-halif-test-L4-Vendor.git
 cd rdk-halif-test-L4-Vendor
 
 ```
-2. Install the host tools once
+2. Point `L4_DEPS_PATH` at the prebuilt dependency package (`l4-deps`). The default is `../l4-deps`, next to the repository.
 ```bash
-apt-get update && apt-get install -y --no-install-recommends \
-    git curl patch xz-utils bzip2 cmake autoconf automake libtool gettext pkg-config qemu-user python3-pip m4 \
-    && pip3 install meson==0.61.5 ninja
+export L4_DEPS_PATH=/path/to/l4-deps
 
 ```
-3. Build the dependency sysroot once. This will take some time.
+3. Build the test framework and the device bundle.
 ```bash
-bash ./arm-deps/build-deps.sh
+bash ./build-arm.sh Target=arm
 
 ```
-4. Build the test framework and the device bundle.
-```bash
-bash ./build-arm.sh
-```
-Step 3 and step 4 clones UT Core and UT Control from GitHub, so the container needs stable network access.
+The package already contains the dependencies, including UT Core and UT Control, so the build needs no installs and no network access.
+
 
 ## SoC-Specific Setup Before Manual Test Run
 

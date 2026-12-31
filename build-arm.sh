@@ -26,148 +26,66 @@
 # Follows the "For ARM target" steps of rdk-halif-aidl-unified-vts: source the RDK ARM SDK first,
 # then build. Run it inside the rdk-kirkstone Docker image, where the SDK lives under /opt/toolchains.
 #
-# Usage: ./build-arm.sh          build the test and the device bundle in build-arm/device/
-#        ./build-arm.sh clean    remove build-arm/
+# Usage:
+#   ./build-arm.sh [Target=arm]         build the test (default: Target=arm)
+#   ./build-arm.sh clean [Target=arm]   remove build-arm/
+#   ./build-arm.sh help                 print this message
+#
+# Source the RDK ARM toolchain first
+#   source /opt/toolchains/rdk-glibc-x86_64-arm-toolchain/environment-setup-armv7vet2hf-neon-oe-linux-gnueabi
 set -e
 
-SRC_DIR=$(cd "$(dirname "$0")" && pwd)
-WORK_DIR=${WORK_DIR:-${SRC_DIR}/build-arm}
+TOP=$(cd "$(dirname "$0")" && pwd)
 
-if [ "$1" = "clean" ]; then
-    rm -rf "${WORK_DIR}"
-    exit 0
-fi
-
-RDK_SDK_ENV=${RDK_SDK_ENV:-/opt/toolchains/rdk-glibc-x86_64-arm-toolchain/environment-setup-armv7vet2hf-neon-oe-linux-gnueabi}
-UT_CORE_VERSION=${UT_CORE_VERSION:-5.1.0}
-UT_CONTROL_VERSION=${UT_CONTROL_VERSION:-2.1.1}
-
-UT_CORE_DIR=${WORK_DIR}/ut-core
-UT_CONTROL_DIR=${WORK_DIR}/ut-control
-BUILD_DIR=${WORK_DIR}/cmake
-STAGE_DIR=${WORK_DIR}/stage
-
-# The SDK script sets CC, CXX, CFLAGS, LDFLAGS and PKG_CONFIG_SYSROOT_DIR for the ARM target.
-if [ ! -f "${RDK_SDK_ENV}" ]; then
-    echo "ERROR: RDK ARM SDK environment not found: ${RDK_SDK_ENV}" >&2
-    exit 1
-fi
-. "${RDK_SDK_ENV}"
-if [ -z "${CC}" ]; then
-    echo "ERROR: CC is not set after sourcing ${RDK_SDK_ENV}" >&2
-    exit 1
-fi
-
-# Lists the test dependencies the SDK sysroot is missing.
-missing_deps() {
-    local out="" mod
-    for mod in gstreamer-1.0 gstreamer-audio-1.0 gstreamer-app-1.0 gst-validate-1.0 libavformat libavcodec libavutil libcurl libfyaml; do
-        pkg-config --exists "${mod}" || out="${out} ${mod}"
-    done
-    printf '#include <gtest/gtest.h>\n#include <gmock/gmock.h>\n' | ${CXX} -E -x c++ - >/dev/null 2>&1 \
-        || out="${out} gtest/gmock"
-    echo "${out}"
+usage() {
+    cat <<'EOF'
+Usage:
+  ./build-arm.sh [Target=arm]         build the test (default: Target=arm)
+  ./build-arm.sh clean [Target=arm]   remove build-arm/
+  ./build-arm.sh help                 print this message
+EOF
 }
 
-# Prebuilt test dependencies (a sysroot tree built by arm-deps/build-dep.sh) are copied into the SDK sysroot when it lacks them.
-DEP_SYSROOT=${DEP_SYSROOT:-${SRC_DIR}/arm-deps/sysroot}
-if [ -n "$(missing_deps)" ] && [ -d "${DEP_SYSROOT}" ]; then
-    if [ -z "${SDKTARGETSYSROOT:-}" ]; then
-        echo "ERROR: SDKTARGETSYSROOT is not set after sourcing ${RDK_SDK_ENV}" >&2
-        exit 1
-    fi
-    cp -a "${DEP_SYSROOT}/." "${SDKTARGETSYSROOT}/"
-fi
+COMMAND=build
+TARGET=arm
+for arg in "$@"; do
+    case "${arg}" in
+        clean) COMMAND=clean ;;
+        help|-h|--help) usage; exit 0 ;;
+        [Tt]arget=*) TARGET=${arg#*=} ;;
+        *) echo "Unknown argument: ${arg}" >&2; usage >&2; exit 1 ;;
+    esac
+done
 
-# GLib 2.74 from the dependency build replaces the SDK's older GLib (2.66), which lacks g_memdup2 that the device's plugins use.
-# Copied unconditionally, because the SDK already has a GLib and the copy above only fills in what is missing.
-if [ -d "${DEP_SYSROOT}" ] && [ -n "${SDKTARGETSYSROOT:-}" ]; then
-    (cd "${DEP_SYSROOT}" && find . \( -name 'libglib-2.0.so*' -o -name 'libgobject-2.0.so*' -o -name 'libgio-2.0.so*' -o -name 'libgmodule-2.0.so*' -o -path '*/glib-2.0/*' \) -print0 \
-        | tar --null -T - -cf -) | tar -xf - -C "${SDKTARGETSYSROOT}"
-fi
+case "${TARGET}" in
+    arm) ;;
+    *) echo "Invalid Target: ${TARGET}. Only Target=arm is supported." >&2; exit 1 ;;
+esac
 
-# Fail early and list everything the SDK sysroot is missing.
-MISSING=$(missing_deps)
-if [ -n "${MISSING}" ]; then
-    echo "ERROR: missing in the SDK sysroot:${MISSING}" >&2
-    echo "Build them once with: ./build-arm-docker.sh deps (writes ${DEP_SYSROOT})." >&2
-    echo "Or point DEP_SYSROOT at a prebuilt sysroot tree." >&2
-    exit 1
-fi
+TARGET_DIR=${TOP}/build-${TARGET}
 
-if [ ! -d "${SRC_DIR}/video-inputs" ]; then
-    echo "ERROR: ${SRC_DIR}/video-inputs not found. Copy the test media folder into the project root." >&2
-    exit 1
-fi
-
-# Clone once, then check out the exact release tag.
-fetch_tag() {
-    local repo=$1 tag=$2 dir=$3
-    if [ ! -d "${dir}/.git" ]; then
-        git clone -q "https://github.com/rdkcentral/${repo}.git" "${dir}"
-    fi
-    git -C "${dir}" fetch -q --tags origin
-    git -C "${dir}" checkout -q "refs/tags/${tag}"
-}
-fetch_tag ut-core "${UT_CORE_VERSION}" "${UT_CORE_DIR}"
-fetch_tag ut-control "${UT_CONTROL_VERSION}" "${UT_CONTROL_DIR}"
-
-# The install tree uses the paths the binary and config expect on a device: the binary under
-# /usr/bin/rdkgstreamerplugin/l4test, platform.yaml under /etc/rdk/ut-core, and video-inputs under
-# /usr/share/rdk/l4-rdk-audio-video. The device bundle is built from this tree.
-# The compiled-in default config points at the bundle so the binary works without L4_CONFIG.
-cmake -S "${SRC_DIR}" -B "${BUILD_DIR}" \
-    -DCMAKE_INSTALL_PREFIX=/usr \
-    -DCMAKE_INSTALL_SYSCONFDIR=/etc \
-    -DUT_CORE_DIR="${UT_CORE_DIR}" \
-    -DUT_CONTROL_DIR="${UT_CONTROL_DIR}" \
-    -DL4_CONFIG_INSTALL_PATH=/opt/l4-rdk-audio-video/etc/platform.yaml
-cmake --build "${BUILD_DIR}" -j"$(nproc)"
-
-rm -rf "${STAGE_DIR}"
-DESTDIR="${STAGE_DIR}" cmake --install "${BUILD_DIR}"
-
-# Refuse to package a host binary: the output must be an ARM ELF.
-BIN=${STAGE_DIR}/usr/bin/rdkgstreamerplugin/l4test/l4-rdk-audio-video
-if ! "${READELF:-readelf}" -h "${BIN}" | grep -q 'Machine:.*ARM'; then
-    echo "ERROR: ${BIN} is not an ARM binary" >&2
-    exit 1
-fi
-
-# ---- Device bundle ----------------------------------------------------------
-# Builds the standalone bundle that runs from /opt/l4-rdk-audio-video on a device that does not carry our
-# dependency libraries: the stripped test binary, the shared libraries it needs from our dependency build,
-# the device config with /opt/l4-rdk-audio-video paths, the test configs, the scenarios and the launcher (run.sh from the repo root).
-# Uses SDKTARGETSYSROOT and the arm-oe-linux-gnueabi readelf and strip tools from the SDK sourced above.
-
+# ---- Runtime bundle (ARM only) ----------------------------------------------
+# The bundle holds the stripped test binary, the shared libraries it needs from the staged packages,
+# the runtime config with /opt/l4-rdk-audio-video paths, the scenarios and run.sh.
+# The C and C++ runtime is provided by the runtime environment, so it is not bundled.
 BUNDLE=l4-rdk-audio-video
 BINARY=usr/bin/rdkgstreamerplugin/l4test/l4-rdk-audio-video
-DEVICE_VIDEO_DIR=/usr/share/rdk/l4-rdk-audio-video/video-inputs
+RUNTIME_VIDEO_DIR=/usr/share/rdk/l4-rdk-audio-video/video-inputs
 BUNDLE_VIDEO_DIR=/opt/l4-rdk-audio-video/share/video-inputs
 BUNDLE_READELF=arm-oe-linux-gnueabi-readelf
-STRIP=arm-oe-linux-gnueabi-strip
-# Provided by the device's own C and C++ runtime; the bundle does not carry these.
-DEVICE_BASE=(
+BUNDLE_STRIP=arm-oe-linux-gnueabi-strip
+RUNTIME_BASE=(
     ld-linux-armhf.so.3 libc.so.6 libm.so.6 libdl.so.2 libpthread.so.0
     librt.so.1 libresolv.so.2 libutil.so.1 libgcc_s.so.1 libstdc++.so.6
 )
 
-declare -A found=()
-missing=()
+declare -A FOUND=()
+MISSING=()
 SEARCH=()
 
 die() {
     echo "$*" >&2
     exit 1
-}
-
-join() {
-    local sep=$1 out="" item
-    shift
-    for item in "$@"; do
-        out+="${out:+${sep}}${item}"
-    done
-    printf '%s' "${out}"
 }
 
 in_list() {
@@ -179,15 +97,8 @@ in_list() {
     return 1
 }
 
-is_device_base() {
-    in_list "$1" "${DEVICE_BASE[@]}"
-}
-
-trim() {
-    local s=$1
-    s=${s#"${s%%[![:space:]]*}"}
-    s=${s%"${s##*[![:space:]]}"}
-    printf '%s' "${s}"
+is_runtime_base() {
+    in_list "$1" "${RUNTIME_BASE[@]}"
 }
 
 # Prints the SONAME of each NEEDED entry of the ELF file $1.
@@ -197,7 +108,7 @@ needed() {
     printf '%s\n' "${out}" | sed -n '/(NEEDED)/s/[^[]*\[\([^]]*\)\].*/\1/p'
 }
 
-# Walks NEEDED entries from the binary, filling found (soname -> realpath) and missing (names not found).
+# Walks NEEDED entries from the binary, filling FOUND (soname -> realpath) and MISSING (names not found).
 collect() {
     local queue=("$1") idx=0 cur names name directory candidate real
     while (( idx < ${#queue[@]} )); do
@@ -206,8 +117,8 @@ collect() {
         names=$(needed "${cur}")
         while IFS= read -r name; do
             [[ -z "${name}" ]] && continue
-            [[ -n "${found[$name]+x}" ]] && continue
-            in_list "${name}" "${missing[@]}" && continue
+            [[ -n "${FOUND[$name]+x}" ]] && continue
+            in_list "${name}" "${MISSING[@]}" && continue
             real=
             for directory in "${SEARCH[@]}"; do
                 candidate=${directory}/${name}
@@ -217,10 +128,10 @@ collect() {
                 fi
             done
             if [[ -z "${real}" ]]; then
-                missing+=("${name}")
+                MISSING+=("${name}")
                 continue
             fi
-            found[$name]=${real}
+            FOUND[$name]=${real}
             queue+=("${real}")
         done <<< "${names}"
     done
@@ -229,29 +140,28 @@ collect() {
 copy_stripped() {
     cp "$1" "$2"
     chmod 755 "$2"
-    "${STRIP}" --strip-unneeded "$2"
+    "${BUNDLE_STRIP}" --strip-unneeded "$2"
 }
 
-# make_device_bundle <stage-dir> <output-dir>
-make_device_bundle() {
+# make_bundle <stage-dir> <output-dir>
+make_bundle() {
     local stage=$1 out_root=$2
     local binary=${stage}/${BINARY}
-    local sysroot=${SDKTARGETSYSROOT:-}
-    [[ -f "${binary}" ]] || die "ERROR: test binary not found, build it first: ${binary}"
-    [[ -n "${sysroot}" ]] || die "ERROR: SDKTARGETSYSROOT is not set; source the RDK ARM SDK environment first"
+    [[ -f "${binary}" ]] || die "ERROR: test binary not found: ${binary}"
+    command -v "${BUNDLE_READELF}" >/dev/null 2>&1 || die "ERROR: ${BUNDLE_READELF} is not on PATH. Source the RDK ARM toolchain first."
+    command -v "${BUNDLE_STRIP}" >/dev/null 2>&1 || die "ERROR: ${BUNDLE_STRIP} is not on PATH. Source the RDK ARM toolchain first."
 
-    SEARCH=("${sysroot}/lib" "${sysroot}/usr/lib")
+    # Shared libraries come from the staged packages (build-arm/usr/lib), the same place the link uses.
+    SEARCH=("${TARGET_DIR}/usr/lib")
     collect "${binary}"
 
     local unresolved=() name
-    for name in "${missing[@]}"; do
-        is_device_base "${name}" || unresolved+=("${name}")
+    for name in "${MISSING[@]}"; do
+        is_runtime_base "${name}" || unresolved+=("${name}")
     done
     if (( ${#unresolved[@]} > 0 )); then
-        die "ERROR: shared libraries not found in the SDK sysroot: $(join ', ' "${unresolved[@]}")"
+        die "ERROR: shared libraries not found in ${SEARCH[0]}: $(IFS=', '; echo "${unresolved[*]}")"
     fi
-
-    local config_src=${SRC_DIR}/config/platform.yaml
 
     local bundle_dir=${out_root}/${BUNDLE}
     local archive=${bundle_dir}.tar.gz
@@ -263,40 +173,92 @@ make_device_bundle() {
     local bundled=() soname
     while IFS= read -r soname; do
         bundled+=("${soname}")
-    done < <(for soname in "${!found[@]}"; do
-                 is_device_base "${soname}" || printf '%s\n' "${soname}"
+    done < <(for soname in "${!FOUND[@]}"; do
+                 is_runtime_base "${soname}" || printf '%s\n' "${soname}"
              done | LC_ALL=C sort)
     for name in "${bundled[@]}"; do
-        copy_stripped "${found[$name]}" "${bundle_dir}/lib/${name}"
+        copy_stripped "${FOUND[$name]}" "${bundle_dir}/lib/${name}"
     done
 
-    sed "s|${DEVICE_VIDEO_DIR}|${BUNDLE_VIDEO_DIR}|g" "${config_src}" > "${bundle_dir}/etc/platform.yaml"
+    sed "s|${RUNTIME_VIDEO_DIR}|${BUNDLE_VIDEO_DIR}|g" "${TOP}/config/platform.yaml" > "${bundle_dir}/etc/platform.yaml"
 
     # av_test_configurations/ is left empty in the bundle: the host test writes the AV configs there at test time.
-    local scenario_src=${SRC_DIR}/scenarios
     local scenario_file
-    for scenario_file in "${scenario_src}"/*.scenario; do
-        [[ -f "${scenario_file}" ]] || die "ERROR: no .scenario files in ${scenario_src}"
+    for scenario_file in "${TOP}"/scenarios/*.scenario; do
+        [[ -f "${scenario_file}" ]] || die "ERROR: no .scenario files in ${TOP}/scenarios"
         cp -p "${scenario_file}" "${bundle_dir}/scenarios/"
     done
 
     # The launcher is maintained in the repo root (run.sh) and copied unchanged.
-    [[ -f "${SRC_DIR}/run.sh" ]] || die "ERROR: missing launcher: ${SRC_DIR}/run.sh"
-    cp -p "${SRC_DIR}/run.sh" "${bundle_dir}/run.sh"
+    [[ -f "${TOP}/run.sh" ]] || die "ERROR: missing launcher: ${TOP}/run.sh"
+    cp -p "${TOP}/run.sh" "${bundle_dir}/run.sh"
     chmod 755 "${bundle_dir}/run.sh"
 
-    local lib_bytes=0
-    for name in "${bundled[@]}"; do
-        lib_bytes=$((lib_bytes + $(stat -c %s "${bundle_dir}/lib/${name}")))
-    done
     tar -czf "${archive}" -C "${out_root}" "${BUNDLE}"
 
-    local device_base
-    device_base=$(printf '%s\n' "${DEVICE_BASE[@]}" | LC_ALL=C sort | paste -sd, - | sed 's/,/, /g')
-    echo "Device bundle: ${bundle_dir}"
-    echo "Device archive: ${archive}"
-    echo "  ${#bundled[@]} bundled libraries, $((lib_bytes / 1024)) KB stripped"
-    echo "  the device must provide: ${device_base}"
+    echo "Runtime bundle: ${bundle_dir}"
+    echo "Runtime archive: ${archive}"
+    echo "  ${#bundled[@]} bundled libraries"
 }
 
-make_device_bundle "${STAGE_DIR}" "${WORK_DIR}/device"
+if [ "${COMMAND}" = clean ]; then
+    rm -rf "${TARGET_DIR}"
+    echo "Cleaned ${TARGET_DIR}"
+    exit 0
+fi
+
+if [ -z "${CC:-}" ]; then
+    echo "ERROR: CC is not set. Source the RDK ARM toolchain before running Target=arm." >&2
+    exit 1
+fi
+
+DEPS_REQUESTED=${L4_DEPS_PATH:-${TOP}/../l4-deps}
+if ! L4_DEPS_PATH=$(cd "${DEPS_REQUESTED}" 2>/dev/null && pwd); then
+    echo "ERROR: L4_DEPS_PATH is not a directory: ${DEPS_REQUESTED}" >&2
+    echo "Set L4_DEPS_PATH to the folder holding the prebuilt dependency packages (default: ../l4-deps)." >&2
+    exit 1
+fi
+
+echo "Target: ${TARGET}"
+echo "L4_DEPS_PATH: ${L4_DEPS_PATH}"
+
+# The package has usr/lib and usr/include, copied into the build tree.
+for sub in lib include; do
+    if [ ! -d "${L4_DEPS_PATH}/usr/${sub}" ]; then
+        echo "ERROR: ${L4_DEPS_PATH}/usr/${sub} is missing. The package must have usr/lib and usr/include." >&2
+        exit 1
+    fi
+done
+mkdir -p "${TARGET_DIR}/usr/lib" "${TARGET_DIR}/usr/include"
+cp -r "${L4_DEPS_PATH}/usr/lib/." "${TARGET_DIR}/usr/lib/"
+cp -r "${L4_DEPS_PATH}/usr/include/." "${TARGET_DIR}/usr/include/"
+echo "Staged ${L4_DEPS_PATH} into ${TARGET_DIR}/usr"
+
+if ! command -v cmake >/dev/null 2>&1; then
+    echo "ERROR: cmake is not on PATH. Source the RDK ARM toolchain first." >&2
+    exit 1
+fi
+
+echo "Configuring CMake into ${TARGET_DIR}/cmake"
+cmake -S "${TOP}" -B "${TARGET_DIR}/cmake" \
+    -DL4_DEPS_ROOT="${TARGET_DIR}/usr" \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_SYSCONFDIR=/etc \
+    -DL4_CONFIG_INSTALL_PATH=/opt/l4-rdk-audio-video/etc/platform.yaml
+
+echo "Building into ${TARGET_DIR}/cmake"
+cmake --build "${TARGET_DIR}/cmake" -j"$(nproc)"
+
+# Install into a staging tree. The paths match what the test binary and its config expect at run time.
+STAGE_DIR=${TARGET_DIR}/stage
+rm -rf "${STAGE_DIR}"
+DESTDIR="${STAGE_DIR}" cmake --install "${TARGET_DIR}/cmake"
+
+# Refuse to package a host binary: the output must be an ARM ELF.
+BIN=${STAGE_DIR}/${BINARY}
+[ -f "${BIN}" ] || die "ERROR: test binary was not installed: ${BIN}"
+if ! readelf -h "${BIN}" | grep -q 'Machine:.*ARM'; then
+    die "ERROR: ${BIN} is not an ARM binary. Source the RDK ARM toolchain first."
+fi
+
+make_bundle "${STAGE_DIR}" "${TARGET_DIR}/device"

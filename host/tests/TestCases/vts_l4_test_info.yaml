@@ -25,7 +25,6 @@
 # =============================================================================
 
 AVModule:
-  input_streams_path: "share/video-inputs"
   scenario_dir: "scenarios"
   player: "gstreamer"
 
