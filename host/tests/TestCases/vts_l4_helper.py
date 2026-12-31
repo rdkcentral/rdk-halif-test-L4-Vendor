@@ -380,6 +380,24 @@ class VTSTestHelperClass(utHelperClass):
             return None
         return module, actions, use_cases
 
+    def install_relative_stream_path(self) -> str:
+        """
+        Returns the stream folder relative to the install base on the device, derived from
+        download_path in the device config. For example
+        /opt/l4-rdk-audio-video/share/video-inputs/ gives share/video-inputs.
+
+        Raises:
+            ValueError: If download_path does not start with the install base.
+        """
+        install_base = "/opt/l4-rdk-audio-video/"
+        device_path = str(self.cpe.get("download_path") or "").rstrip("/") + "/"
+        if not device_path.startswith(install_base):
+            raise ValueError(
+                f"download_path in the device config must start with {install_base}, "
+                f"got {device_path}"
+            )
+        return device_path[len(install_base):].strip("/")
+
     def generate_l4_yaml_files_for_test_case(
         self,
         module: dict,
@@ -428,6 +446,7 @@ class VTSTestHelperClass(utHelperClass):
             module_out.update(
                 {
                     "streams_config_dir": "av_test_configurations/streams_config",
+                    "input_streams_path": self.install_relative_stream_path(),
                     "userChoice": self.cpe.get("playback_manual_verification", 1) == 1,
                     "actions": [{"id": k, "scenario": v} for k, v in actions.items()],
                 }

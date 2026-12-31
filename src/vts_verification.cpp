@@ -64,33 +64,6 @@ std::string ffmpegError(int code)
 
 namespace {
 /**
- * @brief Maps an FFmpeg codec name to a GStreamer caps name.
- *
- * @param codec Codec name from avcodec_get_name().
- * @return GStreamer caps name.
- */
-std::string capsForCodec(const std::string &codec)
-{
-    if (codec == "h264") {
-        return "video/x-h264";
-    } // end if
-    if (codec == "hevc" || codec == "h265") {
-        return "video/x-h265";
-    } // end if
-    if (codec == "mpeg2video") {
-        return "video/mpeg";
-    } // end if
-    if (codec == "vp9") {
-        return "video/x-vp9";
-    } // end if
-    if (codec == "av1") {
-        return "video/x-av1";
-    } // end if
-    return "";
-} // end capsForCodec
-
-
-/**
  * @brief Formats a frame rate as text.
  *
  * @param numerator Frame rate numerator.
@@ -153,8 +126,6 @@ MediaStreamDetector_t::detect(const std::string &mediaPath)
             info.bHasAudio = true;
         } else if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
             if (info.bHasVideo == false) {
-                info.capsName = capsForCodec(
-                    avcodec_get_name(stream->codecpar->codec_id));
                 info.width = stream->codecpar->width;
                 info.height = stream->codecpar->height;
                 const AVRational rate = stream->avg_frame_rate.num > 0
@@ -170,69 +141,58 @@ MediaStreamDetector_t::detect(const std::string &mediaPath)
     return info;
 } // end detect
 
-
 /**
- * @brief Checks that the sink element accepts the caps of the media
- *        codec.
+ * @brief Checks that the sink received the caps declared for the
+ *        platform in platform.yaml.
  *
- * @param sinkName Sink element name.
- * @param media Media information from the probe.
+ * Both strings are parsed into GstCaps. The check passes when they
+ * share at least one format. An empty declared value skips the check.
+ * Runs after playback, because the negotiated caps are only known then.
+ *
+ * @param observations Observations recorded during playback.
+ * @param declaredCaps Declared sink input caps; empty skips the check.
+ * @return Check result.
  */
-void verifySinkSupportsCodec(const std::string &sinkName,
-                             const MediaInfo_t &media)
+NormalPlaybackCheck_t verifySinkSupportsCodec(
+    const PlaybackObservations_t &observations,
+    const std::string &declaredCaps)
 {
-    UT_LOG("DEBUG verifySinkSupportsCodec invoked: sink=%s caps=%s",
-           sinkName.c_str(), media.capsName.c_str());
-    GstElementFactory *pFactory =
-        gst_element_factory_find(sinkName.c_str());
-    if (pFactory == nullptr) {
-        throw std::runtime_error("Video sink factory not found: " +
-                                 sinkName);
+    if (declaredCaps.empty() == true) {
+        return {true,
+                "Not applicable: no sink input caps declared for this "
+                "platform",
+                true};
     } // end if
-    if (gst_element_factory_list_is_type(
-            pFactory, GST_ELEMENT_FACTORY_TYPE_SINK) == FALSE) {
-        gst_object_unref(pFactory);
-        throw std::runtime_error(
-            "Configured video sink is not a sink: " + sinkName);
+    if (observations.bCapsSeen == false ||
+        observations.negotiatedCaps.empty() == true) {
+        return {false, "No caps event observed at the video sink pad"};
     } // end if
-    if (media.capsName.empty() == true) {
-        gst_object_unref(pFactory);
-        throw std::runtime_error(
-            "Video codec is not supported by the checks for sink " +
-            sinkName);
-    } // end if
-    GstCaps *pCodecCaps = gst_caps_from_string(media.capsName.c_str());
-    if (pCodecCaps == nullptr) {
-        gst_object_unref(pFactory);
-        throw std::runtime_error("Cannot build caps " + media.capsName +
-                                 " for sink " + sinkName);
-    } // end if
-    bool bSupported = false;  // True when the caps are supported
-    for (const GList *pad =
-             gst_element_factory_get_static_pad_templates(pFactory);
-         pad; pad = pad->next) {
-        auto *padTemplate =
-            static_cast<GstStaticPadTemplate *>(pad->data);
-        if (padTemplate->direction != GST_PAD_SINK) {
-            continue;
+    GstCaps *pDeclared = gst_caps_from_string(declaredCaps.c_str());
+    GstCaps *pNegotiated =
+        gst_caps_from_string(observations.negotiatedCaps.c_str());
+    if (pDeclared == nullptr || pNegotiated == nullptr) {
+        if (pDeclared != nullptr) {
+            gst_caps_unref(pDeclared);
         } // end if
-        GstCaps *pSinkCaps =
-            gst_static_pad_template_get_caps(padTemplate);
-        bSupported = gst_caps_can_intersect(pCodecCaps, pSinkCaps);
-        gst_caps_unref(pSinkCaps);
-        if (bSupported == true) {
-            break;
+        if (pNegotiated != nullptr) {
+            gst_caps_unref(pNegotiated);
         } // end if
-    }
-    gst_caps_unref(pCodecCaps);
-    gst_object_unref(pFactory);
-    if (bSupported == false) {
-        throw std::runtime_error("Video sink '" + sinkName +
-                                 "' does not advertise support for " +
-                                 media.capsName);
+        return {false, "Cannot parse declared caps '" + declaredCaps +
+                           "' or negotiated caps '" +
+                           observations.negotiatedCaps + "'"};
     } // end if
+    const bool bMatch =
+        gst_caps_can_intersect(pDeclared, pNegotiated) == TRUE;
+    gst_caps_unref(pDeclared);
+    gst_caps_unref(pNegotiated);
+    if (bMatch == false) {
+        return {false, "Sink input caps '" + observations.negotiatedCaps +
+                           "' do not match platform caps '" +
+                           declaredCaps + "'"};
+    } // end if
+    return {true, "Sink input caps '" + observations.negotiatedCaps +
+                      "' match platform caps '" + declaredCaps + "'"};
 } // end verifySinkSupportsCodec
-
 
 /**
  * @brief Evaluates all normal-playback checks against the recorded
@@ -263,11 +223,19 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
         result.decoderDropCount = notApplicable;
         result.decoderFrameErrorCount = notApplicable;
         result.decoderHardwareErrorCount = notApplicable;
+        result.decoderDrops = notApplicable;
+        result.decoderErrors = notApplicable;
+        result.decoderOverflows = notApplicable;
+        result.decoderInputErrors = notApplicable;
+        result.realtekDecoderDropped = notApplicable;
+        result.realtekDecoderErrors = notApplicable;
+        result.realtekDecoderOverflows = notApplicable;
         result.decoderLifecycle = notApplicable;
         result.caps = notApplicable;
         result.bufferFlow = notApplicable;
         result.bufferStatus = notApplicable;
         result.avSync = notApplicable;
+        result.sinkInputCaps = notApplicable;
         return result;
     } // end if
 #ifdef L4_AMLOGIC_PLATFORM
@@ -300,6 +268,8 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
 #endif
     result.decoderLifecycle = checkDecoderLifecycle(observations);
     result.caps = checkCaps(observations, expected);
+    result.sinkInputCaps =
+        verifySinkSupportsCodec(observations, configuration.videoSinkCaps);
     result.bufferFlow = checkBufferFlow(observations);
     result.bufferStatus = checkBufferStatus(observations, configuration,
                                             expectedVideoFrames);
@@ -312,6 +282,56 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
                                     "Not applicable: file has no audio "
                                     "stream; A/V sync not checked",
                                     true};
+
+#ifdef L4_BROADCOM_PLATFORM
+    result.decoderDrops = observations.decoderDrops;
+    result.decoderErrors = observations.decoderErrors;
+    result.decoderOverflows = observations.decoderOverflows;
+    result.decoderInputErrors = observations.decoderInputErrors;
+#else
+    result.decoderDrops = {
+        true,
+        "Not applicable: Broadcom decoder drops check is not "
+        "implemented for this platform",
+        true};
+    result.decoderErrors = {
+        true,
+        "Not applicable: Broadcom decoder errors check is not "
+        "implemented for this platform",
+        true};
+    result.decoderOverflows = {
+        true,
+        "Not applicable: Broadcom decoder overflows check is not "
+        "implemented for this platform",
+        true};
+    result.decoderInputErrors = {
+        true,
+        "Not applicable: Broadcom decoder input errors check is not "
+        "implemented for this platform",
+        true};
+#endif
+
+#ifdef L4_REALTEK_PLATFORM
+    result.realtekDecoderDropped = observations.realtekDecoderDropped;
+    result.realtekDecoderErrors = observations.realtekDecoderErrors;
+    result.realtekDecoderOverflows = observations.realtekDecoderOverflows;
+#else
+    result.realtekDecoderDropped = {
+        true,
+        "Not applicable: Realtek decoder dropped check is not "
+        "implemented for this platform",
+        true};
+    result.realtekDecoderErrors = {
+        true,
+        "Not applicable: Realtek decoder errors check is not "
+        "implemented for this platform",
+        true};
+    result.realtekDecoderOverflows = {
+        true,
+        "Not applicable: Realtek decoder overflows check is not "
+        "implemented for this platform",
+        true};
+#endif
     return result;
 } // end evaluate
 
@@ -322,21 +342,36 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
  * @param observations Observations recorded during playback.
  * @return Check result.
  */
+
 NormalPlaybackCheck_t NormalPlaybackChecks_t::checkDecoderLifecycle(
     const PlaybackObservations_t &observations)
 {
     UT_LOG("DEBUG checkDecoderLifecycle invoked: sinkStates=%lu",
            static_cast<unsigned long>(
                observations.sinkStateHistory.size()));
+
+#ifdef L4_REALTEK_PLATFORM
+    // The Realtek sink does not expose decode-error-callback.
+    if (observations.bSinkDecodeErrorSignalConnected == false) {
+        return {true,
+                "Not applicable: decode-error-callback signal is not "
+                "present in the platform",
+                true};
+    } // end if
+#else
     if (observations.bSinkDecodeErrorSignalConnected == false) {
         return {false, "Sink does not expose a decode-error-callback "
                        "signal; cannot verify decoder errors"};
     } // end if
+#endif
+
     if (observations.bSinkDecodeErrorDetected == true) {
         return {false,
                 "Sink reported a decode error (decode-error-callback "
                 "code=" +
                     std::to_string(observations.uiSinkDecodeErrorCode) +
+                    ", count=" +
+                    std::to_string(observations.uiSinkDecodeErrorCount) +
                     ")"};
     } // end if
     const auto &states = observations.sinkStateHistory;
@@ -418,6 +453,7 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkCaps(
     } // end if
     return {true, "Negotiated caps: " + observations.negotiatedCaps};
 } // end checkCaps
+
 
 
 /**
@@ -549,6 +585,8 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkAvSync(
         return {false,
                 "Sink reported a PTS error (pts-error-callback code=" +
                     std::to_string(observations.uiSinkPtsErrorCode) +
+                    ", count=" +
+                    std::to_string(observations.uiSinkPtsErrorCount) +
                     ")"};
     } // end if
     return {true,
@@ -711,4 +749,84 @@ NormalPlaybackCheck_t NormalPlaybackChecks_t::checkCompletion(
     } // end if
     return {true, "Reached EOS"};
 } // end checkCompletion
+
+
+/**
+ * @brief Gets the total number of video frames in a media file using
+ *        libavformat (FFmpeg library).
+ *
+ * @param mediaPath Path to the media file.
+ * @return Total video frames, or 0 if unavailable or on error.
+ */
+std::uint64_t getVideoFrameCount(const std::string &mediaPath)
+{
+    AVFormatContext *pFormatContext = nullptr;
+    const int openResult = avformat_open_input(
+        &pFormatContext, mediaPath.c_str(), nullptr, nullptr);
+    if (openResult < 0) {
+        UT_LOG("WARNING: Could not open media file to get frame count");
+        return 0;
+    } // end if
+    const auto closeInput = [](AVFormatContext *context) {
+        avformat_close_input(&context);
+    };
+    std::unique_ptr<AVFormatContext, decltype(closeInput)> input(
+        pFormatContext, closeInput);
+
+    const int streamResult =
+        avformat_find_stream_info(input.get(), nullptr);
+    if (streamResult < 0) {
+        UT_LOG("WARNING: Could not read media streams to get frame count");
+        return 0;
+    } // end if
+
+    // Find the first video stream
+    int videoStreamIndex = -1;  // Index of the first video stream
+    for (unsigned int index = 0; index < input->nb_streams; ++index) {
+        const AVStream *stream = input->streams[index];
+        // Skip attached pictures (cover art)
+        if ((stream->disposition & AV_DISPOSITION_ATTACHED_PIC) != 0) {
+            continue;
+        } // end if
+        if (stream->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            videoStreamIndex = index;
+            break;
+        } // end if
+    } // end for
+
+    if (videoStreamIndex < 0) {
+        UT_LOG("WARNING: No video stream found in media file");
+        return 0;
+    } // end if
+
+    const AVStream *videoStream = input->streams[videoStreamIndex];
+    
+    // Try to get frame count from stream metadata
+    if (videoStream->nb_frames > 0) {
+        return static_cast<std::uint64_t>(videoStream->nb_frames);
+    } // end if
+
+    // Fallback: calculate from duration and framerate
+    if (videoStream->duration > 0 &&
+        videoStream->time_base.num > 0 &&
+        videoStream->time_base.den > 0) {
+        const double durationS =
+            static_cast<double>(videoStream->duration) *
+            static_cast<double>(videoStream->time_base.num) /
+            static_cast<double>(videoStream->time_base.den);
+        const AVRational rate = videoStream->avg_frame_rate.num > 0
+                                    ? videoStream->avg_frame_rate
+                                    : videoStream->r_frame_rate;
+        if (rate.num > 0 && rate.den > 0) {
+            const double framerate = static_cast<double>(rate.num) /
+                                     static_cast<double>(rate.den);
+            const std::uint64_t frameCount =
+                static_cast<std::uint64_t>(durationS * framerate + 0.5);
+            return frameCount;
+        } // end if
+    } // end if
+
+    UT_LOG("WARNING: Could not determine total frame count from media file");
+    return 0;
+} // end getVideoFrameCount
 // End vts_verification.cpp

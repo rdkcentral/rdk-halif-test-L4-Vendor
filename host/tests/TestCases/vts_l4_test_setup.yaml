@@ -24,7 +24,7 @@ VTS:
   description: "AV L4 pipeline test setup"
   num_of_instances: 1
   test:
-    # Bundle built by build-arm.sh (make_device_bundle), relative to this directory.
+    # Bundle built by build-arm.sh (make_bundle), relative to this directory.
     artifacts:
       - "../../../build-arm/device/l4-rdk-audio-video.tar.gz"
     # Runs the device binary from the bundle directory. run.sh starts westeros and sets LD_LIBRARY_PATH; the binary's default config path points into the bundle.

@@ -28,9 +28,19 @@ elements:
   audio_sink: amlhalasink
   video_sink: westerossink
 
+# Expected video sink input caps per platform, after decoding. The entry
+# for the active platform is checked against the negotiated sink caps.
+# An empty entry skips the check for that platform.
+sink_caps:
+  amlogic: video/x-h264; video/x-h265; video/x-vp9; video/mpeg; image/jpeg; video/x-av1; video/x-gst-fourcc-dav1; video/x-raw, format={ NV12, I420, YU12 }; video/x-westeros-raw
+  broadcom: video/x-brcm-avd
+  realtek: video/x-raw, format=(string)NV12
+
 playback:
   volume: 1.0
   mute: false
+
+
 
 verification:
   # Maximum dropped frames as a percentage of the stream's total video frames (video_frames in

@@ -28,7 +28,6 @@
 
 AVModule:
   name: NormalPlayback
-  input_streams_path: share/video-inputs
   delay_between_play: 100
   L4Test:
   - tcid: VTS_L4_H264_1501

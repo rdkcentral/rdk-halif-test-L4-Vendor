@@ -29,7 +29,6 @@ stream_config_files:
 
 AVModule:
   input_streams_path: "share/video-inputs"
-  stream_download_path: "http://<stream server>/streams"   # the stream server URL for your lab
   scenario_dir: "scenarios"
   # Device path. The host copies each use-case file here before its test (source: host/tests/TestCases/streams_config).
   streams_config_dir: "av_test_configurations/streams_config"

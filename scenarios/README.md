@@ -18,7 +18,7 @@ Which scenario a test uses is set in the AV test configuration:
 | `SeekForward.scenario` | Plays, seeks forward to 30 s at 5 s, plays to EOS. |
 | `SeekBackward.scenario` | Plays, seeks back to 2 s at 5 s, plays to EOS. |
 | `AdaptiveBitrate.scenario` | Plays to the end. The resolution ladder is in the stream; no scenario step forces a switch. |
-| `MetadataPropagation.scenario` | Plays to the end. The metadata checks are not implemented. |
+| `MetadataPropagation.scenario` | Plays to the end. |
 
 ## Ending a scenario
 

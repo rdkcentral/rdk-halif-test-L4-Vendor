@@ -33,6 +33,9 @@ struct L4Configuration_t {
     // Playback sinks.
     std::string audioSink;  // GStreamer audio sink element name
     std::string videoSink;  // GStreamer video sink element name
+    /** Expected sink input caps for this platform; empty when the
+     * check is not declared. */
+    std::string videoSinkCaps;  // Expected sink input caps
 
     // Runtime limits use seconds, frames, and milliseconds
     // respectively.
