@@ -62,26 +62,18 @@ chmod 600 ~/.netrc
 
 ### Installation
 
-#### Requirements
+For Docker installation requirements and setup instructions, refer to the [UT-Core Building using Docker](https://github.com/rdkcentral/ut-core/wiki/UT-Core-Building-using-Docker-or-Vagrant#install-docker) guide.
 
-- **The docker engine must be installed.** Installation instructions can be found https://docs.docker.com/get-docker/.
-- **Access to the docker engine.** Access to the docker engine could require privileged permissions. On
-Linux, it requires the user to be part of the 
-`docker` group. See the installation instructions linked above
-for more information about this.
+Refer to the [RDK Docker Toolchain](https://github.com/rdkcentral/ut-core/wiki/FAQ:-RDK-Docker-Toolchain) documentation for instructions on launching the Docker container.
 
-#### Installing the docker image from .tar
-Docker images received can be loaded into the docker engine with the below command:
+If the repository is already cloned on the host system, mount it into the container using the `-v` flag:
 
+```bash
+docker run -it --user root --entrypoint /bin/bash -v <repo_path>:/workspace rdk-kirkstone:latest
 ```
-docker load -i xxx.tar
-```
-This will allow new docker containers to be created from the docker image in the tar file. To validate the image
-has been installed, use the following command to list all the installed images and check the new one is
-present in the list.
-```
-docker image list -a
-```
+
+Replace `<repo_path>` with the absolute path to your cloned repository on the host system.
+
 
 ## Build AV VTS
 
@@ -110,6 +102,79 @@ bash ./arm-deps/build-deps.sh
 bash ./build-arm.sh
 ```
 Step 3 and step 4 clones UT Core and UT Control from GitHub, so the container needs stable network access.
+
+## SoC-Specific Setup Before Manual Test Run
+
+Before running tests manually on the target device, set up the SoC-specific Westeros environment variables and services. Use the appropriate configuration for your platform.
+
+### Amlogic
+
+```bash
+export XDG_RUNTIME_DIR=/tmp
+export LD_PRELOAD=/usr/lib/libwesteros_gl.so.0
+export WAYLAND_DISPLAY=westeros-cobalt
+export AAMP_ENABLE_WESTEROS_SINK=1
+export WESTEROS_SINK_VIRTUAL_WIDTH=1920
+export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
+export WESTEROS_SINK_AMLOGIC_USE_DMABUF=1
+export WESTEROS_GL_USE_AMLOGIC_AVSYNC=1
+export WESTEROS_SINK_USE_FREERUN=1
+export AAMP_ENABLE_OPT_OVERRIDE=TRUE
+export FORCE_SAP=TRUE
+export FORCE_SVP=TRUE
+
+westeros \
+    --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
+    --embedded \
+    --display "l4-rdk" \
+    --window-size 1920x1080 &
+```
+
+### Realtek
+
+```bash
+export XDG_RUNTIME_DIR=/tmp
+export LD_PRELOAD="/usr/lib/libgstreamer-1.0.so.0 /usr/lib/libwesteros_gl.so.0"
+export WAYLAND_DISPLAY=westeros-cobalt
+export AAMP_ENABLE_WESTEROS_SINK=1
+export WESTEROS_SINK_VIRTUAL_WIDTH=1920
+export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
+export WESTEROS_SINK_USE_FREERUN=1
+export AAMP_ENABLE_OPT_OVERRIDE=TRUE
+export FORCE_SAP=TRUE
+export FORCE_SVP=TRUE
+
+westeros \
+    --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
+    --embedded \
+    --display "l4-rdk" \
+    --window-size 1920x1080 &
+```
+
+### Broadcom
+
+```bash
+systemctl stop sky-appsservice
+
+export XDG_RUNTIME_DIR=/tmp
+export LD_PRELOAD=/usr/lib/libwesteros_gl.so.0
+export WAYLAND_DISPLAY=westeros-cobalt
+export AAMP_ENABLE_WESTEROS_SINK=1
+export WESTEROS_SINK_VIRTUAL_WIDTH=1920
+export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
+export WESTEROS_SINK_USE_FREERUN=1
+export AAMP_ENABLE_OPT_OVERRIDE=TRUE
+export FORCE_SAP=TRUE
+export FORCE_SVP=TRUE
+
+westeros \
+    --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
+    --embedded \
+    --display "l4-rdk" \
+    --window-size 1920x1080 &
+
+setdisplay -graphics off
+```
 
 ## Run Tests Manually
 - In order to run the test cases manually on target device, copy the tarball `l4-rdk-audio-video.tar.gz` to the target device.
