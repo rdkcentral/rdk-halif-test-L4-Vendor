@@ -112,7 +112,7 @@ Before running tests manually on the target device, set up the SoC-specific West
 ```bash
 export XDG_RUNTIME_DIR=/tmp
 export LD_PRELOAD=/usr/lib/libwesteros_gl.so.0
-export WAYLAND_DISPLAY=westeros-cobalt
+export WAYLAND_DISPLAY=westeros-l4-rdk
 export AAMP_ENABLE_WESTEROS_SINK=1
 export WESTEROS_SINK_VIRTUAL_WIDTH=1920
 export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
@@ -126,7 +126,7 @@ export FORCE_SVP=TRUE
 westeros \
     --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
     --embedded \
-    --display "l4-rdk" \
+    --display "-westeros-l4-rdk" \
     --window-size 1920x1080 &
 ```
 
@@ -135,7 +135,7 @@ westeros \
 ```bash
 export XDG_RUNTIME_DIR=/tmp
 export LD_PRELOAD="/usr/lib/libgstreamer-1.0.so.0 /usr/lib/libwesteros_gl.so.0"
-export WAYLAND_DISPLAY=westeros-cobalt
+export WAYLAND_DISPLAY=westeros-l4-rdk
 export AAMP_ENABLE_WESTEROS_SINK=1
 export WESTEROS_SINK_VIRTUAL_WIDTH=1920
 export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
@@ -147,7 +147,7 @@ export FORCE_SVP=TRUE
 westeros \
     --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
     --embedded \
-    --display "l4-rdk" \
+    --display "westeros-l4-rdk" \
     --window-size 1920x1080 &
 ```
 
@@ -158,7 +158,7 @@ systemctl stop sky-appsservice
 
 export XDG_RUNTIME_DIR=/tmp
 export LD_PRELOAD=/usr/lib/libwesteros_gl.so.0
-export WAYLAND_DISPLAY=westeros-cobalt
+export WAYLAND_DISPLAY=westeros-l4-rdk
 export AAMP_ENABLE_WESTEROS_SINK=1
 export WESTEROS_SINK_VIRTUAL_WIDTH=1920
 export WESTEROS_SINK_VIRTUAL_HEIGHT=1080
@@ -170,7 +170,7 @@ export FORCE_SVP=TRUE
 westeros \
     --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
     --embedded \
-    --display "l4-rdk" \
+    --display "westeros-l4-rdk" \
     --window-size 1920x1080 &
 
 setdisplay -graphics off
