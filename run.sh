@@ -34,6 +34,11 @@ export L4_TEST_CONFIG="${BASE}/av_test_configurations/vts_l4_av_test_config.yaml
 export GST_REGISTRY="${GST_REGISTRY:-/tmp/l4-gst-registry.bin}"
 export TMPDIR="${TMPDIR:-/tmp}"
 
+# Realtek-specific GStreamer workaround
+if grep -qE '^[[:space:]]*platform:[[:space:]]*realtek([[:space:]]|$)' "$L4_CONFIG"; then
+    export LD_PRELOAD="/usr/lib/libgstreamer-1.0.so.0${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+
 cd "${BASE}" || exit 1
 
 exec "${BASE}/bin/l4-rdk-audio-video" "$@"

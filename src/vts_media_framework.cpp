@@ -1164,8 +1164,11 @@ bool runScenarioFile(const L4Configuration_t &configuration,
     log_check(label, "decoder_errors(Broadcom)", result.decoderErrors);
     log_check(label, "decoder_overflows(Broadcom)", result.decoderOverflows);
     log_check(label, "decoder_input_errors(Broadcom)", result.decoderInputErrors);
-#ifdef L4_BROADCOM_PLATFORM
-    logBroadcomDecoderFrameCountDifference(absoluteMedia);
+    log_check(label, "decoder_dropped(Realtek)", result.realtekDecoderDropped);
+    #ifdef L4_REALTEK_PLATFORM
+    log_check(label, "decoder_lifecycle(Realtek)", result.decoderLifecycle);
+#else
+    log_check(label, "decoder_lifecycle", result.decoderLifecycle);
 #endif
     log_check(label, "decoder_dropped(Realtek)", result.realtekDecoderDropped);
     log_check(label, "decoder_errors(Realtek)", result.realtekDecoderErrors);

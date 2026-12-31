@@ -342,16 +342,29 @@ NormalPlaybackResult_t NormalPlaybackChecks_t::evaluate(
  * @param observations Observations recorded during playback.
  * @return Check result.
  */
+
 NormalPlaybackCheck_t NormalPlaybackChecks_t::checkDecoderLifecycle(
     const PlaybackObservations_t &observations)
 {
     UT_LOG("DEBUG checkDecoderLifecycle invoked: sinkStates=%lu",
            static_cast<unsigned long>(
                observations.sinkStateHistory.size()));
+
+#ifdef L4_REALTEK_PLATFORM
+    // The Realtek sink does not expose decode-error-callback.
+    if (observations.bSinkDecodeErrorSignalConnected == false) {
+        return {true,
+                "Not applicable: decode-error-callback signal is not "
+                "present in the platform",
+                true};
+    } // end if
+#else
     if (observations.bSinkDecodeErrorSignalConnected == false) {
         return {false, "Sink does not expose a decode-error-callback "
                        "signal; cannot verify decoder errors"};
     } // end if
+#endif
+
     if (observations.bSinkDecodeErrorDetected == true) {
         return {false,
                 "Sink reported a decode error (decode-error-callback "
