@@ -126,7 +126,7 @@ export FORCE_SVP=TRUE
 westeros \
     --renderer /usr/lib/libwesteros_render_embedded.so.0.0.0 \
     --embedded \
-    --display "-westeros-l4-rdk" \
+    --display "westeros-l4-rdk" \
     --window-size 1920x1080 &
 ```
 
